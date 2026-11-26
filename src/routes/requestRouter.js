@@ -1,16 +1,7 @@
 const { tokenAuth } = require("../middleware/tokenAuth")
 const { blockListCheck } = require("../middleware/blockListCheck")
 const { userIdFormat, requireUserExists } = require("../middleware/userIdValidation")
-const {
-    sendConnectRequest,
-    ignoreRequest,
-    acceptRequest,
-    rejectRequest,
-    withdrawRequest,
-    removeRequest,
-    blockRequest,
-    unblockRequest
-} = require("../controller/requestController")
+const { sendConnectRequest, ignoreRequest, acceptRequest, rejectRequest, withdrawRequest, removeConnection, blockRequest, unblockRequest } = require("../controller/requestController")
 
 const express = require('express')
 const requestRouter = express.Router()
@@ -39,7 +30,7 @@ requestRouter.patch('/api/requests/:uid/rejected', tokenAuth, userIdFormat, idSi
 requestRouter.delete('/api/requests/:uid/withdraw', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, withdrawRequest)
 
 // remove -> Remove Connection
-requestRouter.delete('/api/requests/:uid/remove', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, removeRequest)
+requestRouter.delete('/api/requests/:uid/remove', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, removeConnection)
 
 // blocked -> Block User, Blocked users cannot see the blockers profile/posts, and cannot send requests
 requestRouter.post('/api/blocks/:uid', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, blockRequest)

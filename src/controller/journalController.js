@@ -16,6 +16,10 @@ const { incrementFollowerCount } = require("../services/followCounter")
 const { httpError } = require("../utils/httpError")
 const { participantKey } = require("../utils/participantKey")
 const { runInTransaction } = require("../utils/transaction")
+const { notify, notifyJourneyCompleted, notifyAccessChange, notifyJournalDeleted, notifyJournalCreated } = require("../services/notificationWriteService")
+const { retract, retractFollow } = require("../services/notificationRetractService")
+const { loadRelationships } = require("../services/journalReaderContext")
+const { dedupKeyFor, runNotification } = require("../services/notificationHelpers")
 
 // For sorting using query
 const SORTS = {
@@ -194,6 +198,13 @@ const createJournal = async (req, res) => {
     }
 
     const journal = await Journal.create(journalData)
+
+    if (visibility !== "private") {
+
+        // Emit notification after the journal exists. People who pay this author are told once.
+        runNotification(() => notifyJournalCreated({ journalId: journal._id, authorId: req.userObj._id }))
+    }
+
     res.status(201).json({ message: "Journal created successfully", data: journal })
 }
 
@@ -231,9 +242,32 @@ const updateJournal = async (req, res) => {
     const refreshSummary = ["chapters", "title", "about", "category", "progress"]
         .some(field => req.validatedBody[field] !== undefined)
 
+    // Save during the transaction for notifying after commit.
+    let approvedFollowerIds = []
+    let removedFollowerIds = []
+    let becameCompleted = false
+    let becamePrivate = false
+    let becameFriendsOnly = false
+    let visibilityChange = null // { from, to } when the visibility really changed
+
     const updatedJournal = await runInTransaction(async session => {
+
+        // We reset these so in case a transaction retry happens, fresh data is used.
+        approvedFollowerIds = []
+        removedFollowerIds = []
+        becamePrivate = false
+        becameFriendsOnly = false
+        visibilityChange = null
+
         const journal = await Journal.findOne({ _id: req.journal._id, authorId: req.userObj._id }).session(session)
         if (!journal) throw httpError(404, "Journal does not exist")
+
+        becameCompleted = (req.validatedBody.status === "completed") && (journal.status !== "completed")
+
+        // Need to show followers if access changed because of visibility change.
+        if (req.validatedBody.visibility && req.validatedBody.visibility !== journal.visibility) {
+            visibilityChange = { from: journal.visibility, to: req.validatedBody.visibility }
+        }
 
         const { chapters, ...updates } = req.validatedBody // The chapter list is applied separately
 
@@ -269,17 +303,65 @@ const updateJournal = async (req, res) => {
                     { $set: { commentsAllowed: false } },
                     { session }
                 )
+
+                // A private journal has no followers. Active followers are removed (and told after commit), and pending requests are dropped.
+                becamePrivate = true
+                const followers = await Follow.find({ journalId: journal._id, status: "active" }).select("followerId").session(session).lean()
+                removedFollowerIds = followers.map(follow => follow.followerId)
+
+                await Follow.deleteMany({ journalId: journal._id }, { session }) // Delete all followers
+                journal.followerCount = 0
             }
 
             // Nobody needs approval on a public journal, so everyone who was waiting is approved now.
             if (updates.visibility === "public") {
+
+                const pending = await Follow.find({ journalId: journal._id, status: "pending" }).select("followerId").sort({ createdAt: -1 }).session(session).lean()
+
+                // Save before approving because after approval these IDs get mixed with already approved followers
+                approvedFollowerIds = pending.map(follow => follow.followerId)
+
                 const approved = await Follow.updateMany(
-                    { journalId: journal._id, status: "pending" },
+                    { journalId: journal._id, status: "pending", followerId: { $in: approvedFollowerIds } },
                     { $set: { status: "active" } },
                     { session }
                 )
+
                 if (approved.modifiedCount) {
                     journal.$inc("followerCount", approved.modifiedCount) // Only active followers are counted.
+                }
+            }
+
+            // A friends-only journal is for the author's friends. Everyone else who follows or is waiting is removed, and told after commit.
+            // A friend who was waiting is approved, because friends follow a friends-only journal without approval.
+            if (updates.visibility === "friends") {
+                becameFriendsOnly = true
+                const follows = await Follow.find({ journalId: journal._id }).select("followerId status").sort({ createdAt: -1 }).session(session).lean()
+                const { friends } = await loadRelationships(journal.authorId, follows.map(follow => follow.followerId), session)
+                const isFriend = follow => friends.has(participantKey(journal.authorId, follow.followerId))
+
+                const removed = follows.filter(follow => !isFriend(follow))
+                removedFollowerIds = removed.map(follow => follow.followerId)
+                approvedFollowerIds = follows.filter(follow => isFriend(follow) && (follow.status === "pending")).map(follow => follow.followerId)
+
+                // Delete all non friends follows (both approved and pending)
+                if (removedFollowerIds.length) {
+                    await Follow.deleteMany({ journalId: journal._id, followerId: { $in: removedFollowerIds } }, { session })
+                }
+
+                // Approve all friends who were waiting
+                if (approvedFollowerIds.length) {
+                    await Follow.updateMany(
+                        { journalId: journal._id, status: "pending", followerId: { $in: approvedFollowerIds } },
+                        { $set: { status: "active" } },
+                        { session }
+                    )
+                }
+
+                // Only active follows are counted: approved friends add to it, removed active followers are subtracted.
+                const countChange = approvedFollowerIds.length - removed.filter(follow => follow.status === "active").length
+                if (countChange) {
+                    journal.$inc("followerCount", countChange) // increment count
                 }
             }
 
@@ -287,16 +369,121 @@ const updateJournal = async (req, res) => {
 
         Object.assign(journal, updates) // Copy only the fields the client sent
 
-        if (chapters) applyChapterList(journal, chapters) // A bad list aborts the transaction, including the entry rewrite above.
+        if (chapters) {
+            applyChapterList(journal, chapters) // A bad list aborts the transaction, including the entry rewrite above.
+        }
 
         return journal.save({ session }) // Returns the saved document, which is sent back to the client.
     })
+
+    // Once per journal. Marking it completed again after a pause tells nobody new except followers who never had it.
+    if (becameCompleted) {
+        runNotification(() => notifyJourneyCompleted({ journalId: req.journal._id, authorId: req.userObj._id }))
+    }
+
+    // Journal became private: the followers were removed in the transaction. Clean up the rows that no longer apply, then tell each former follower.
+    if (becamePrivate) {
+        const journalId = req.journal._id
+        const authorId = req.userObj._id
+
+        runNotification(async () => {
+
+            // The author's followed and request rows for this journal are deleted.
+            await retract({ recipientId: authorId, journalId, type: { $in: ["journey_followed", "follow_request"] } })
+
+            // journey_entry, journey_completed and follow_approved rows about this journal go for everyone, including people who unfollowed earlier.
+            // journal_access_changed goes too, so a former follower is left with only the removal notice.
+            await retract({ journalId, type: { $in: ["journey_entry", "journey_completed", "follow_approved", "journal_access_changed"] } })
+
+            // Only the people who were active followers get the removal notice. 
+            if (removedFollowerIds.length) {
+                await notify({
+                    type: "follow_removed",
+                    recipientIds: removedFollowerIds,
+                    actorId: authorId,
+                    refs: { journalId },
+                    dedupKey: dedupKeyFor.followRemoved(journalId),
+                    change: { ...visibilityChange, access: "removed" }
+                })
+            }
+        })
+    }
+
+    // Journal became friends-only: followers and requesters who are not the author's friends were removed in the transaction.
+    if (becameFriendsOnly && removedFollowerIds.length) {
+        const journalId = req.journal._id
+        const authorId = req.userObj._id
+
+        runNotification(async () => {
+
+            // Each one leaves the author's group rows (journey_followed, follow_request)
+            for (const followerId of removedFollowerIds) {
+                await retractFollow({ journalId, authorId, followerId })
+            }
+
+            // Loses rows related to this journal
+            await retract({ recipientId: { $in: removedFollowerIds }, journalId, type: { $in: ["journey_entry", "journey_completed"] } })
+
+            // Follow removed notice
+            await notify({
+                type: "follow_removed",
+                recipientIds: removedFollowerIds,
+                actorId: authorId,
+                refs: { journalId },
+                dedupKey: dedupKeyFor.followRemoved(journalId),
+                change: { ...visibilityChange, access: "removed" }
+            })
+        })
+    }
+
+    // Making a Journal subscribed keeps the existing followers. The access changes for un-paid followers, so they are notified. 
+    // Paid followers keep their access, so they are not notified. 
+    // Subscribed to other visibility may grant access for some followers, so they are notified.
+    // Any other change leaves their access the same, so it sends nothing. Removed followers were already handled above.
+    if (visibilityChange) {
+        const change = visibilityChange
+        runNotification(() => notifyAccessChange({ journalId: req.journal._id, authorId: req.userObj._id, ...change }))
+    }
+
+    if (approvedFollowerIds.length) {
+        const journalId = req.journal._id
+        const authorId = req.userObj._id
+
+        // The follow_approved_summary row is for a journal going public.
+        const wentPublic = req.validatedBody.visibility === "public"
+
+        runNotification(async () => {
+
+            // Everyone who was waiting is approved or removed, so the single request row is finished.
+            await retract({ recipientId: authorId, dedupKey: dedupKeyFor.followRequest(journalId) })
+
+            await notify({
+                type: "follow_approved",
+                recipientIds: approvedFollowerIds,
+                actorId: authorId,
+                refs: { journalId },
+                dedupKey: dedupKeyFor.followApproved(journalId)
+            })
+
+            if (!wentPublic) return
+
+            await notify({
+                type: "follow_approved_summary",
+                recipientIds: [authorId],
+                refs: { journalId },
+                actorCount: approvedFollowerIds.length,
+                actors: approvedFollowerIds // Newest requests first. The write keeps only the first few faces, and this row is never changed again.
+            })
+        })
+    }
 
     // After commit. A failed update throws before this line, so a rejected patch does not call the summary API.
     // Waits for the new summary so the response has it. If the summary fails, data keeps the old aiSummary.
     if (refreshSummary) {
         const summary = await refreshJournalSummary(req.journal._id)
-        if (summary) updatedJournal.aiSummary = summary
+        if (summary) {
+            updatedJournal.aiSummary = summary
+        }
     }
 
     res.status(200).json({ message: "Journal updated successfully", data: updatedJournal })
@@ -304,7 +491,15 @@ const updateJournal = async (req, res) => {
 
 // For DELETE "/api/journals/:jid"
 const deleteJournal = async (req, res) => {
+
+    // To capture existing followers before deleting, so we can notify them. Reset on each try, because a retry runs the work again.
+    let followerIds = []
+
     await runInTransaction(async session => {
+        followerIds = []
+        const followers = await Follow.find({ journalId: req.journal._id, status: "active" }).select("followerId").session(session).lean()
+        followerIds = followers.map(follow => follow.followerId)
+
         const entries = await Entry.find({ journalId: req.journal._id }, { _id: 1 }, { session }).lean() // We only need the ids
         const entryIds = entries.map(entry => entry._id)
 
@@ -317,6 +512,26 @@ const deleteJournal = async (req, res) => {
 
         const deleted = await Journal.deleteOne({ _id: req.journal._id, authorId: req.userObj._id }, { session })
         if (!deleted.deletedCount) throw httpError(404, "Journal does not exist")
+    })
+
+    // The title and the author's name are copied. The notice does not point at the deleted journal.
+    const journalTitle = req.journal.title
+    const authorName = req.userObj.fullName
+    const authorId = req.userObj._id
+    const toldFollowerIds = followerIds
+
+    runNotification(async () => {
+
+        // Rows that pointed at this journal go first, so the deletion notice is the one row left.
+        await retract({ journalId: req.journal._id })
+
+        await notifyJournalDeleted({
+            journalId: req.journal._id,
+            authorId,
+            journalTitle,
+            authorName,
+            followerIds: toldFollowerIds
+        })
     })
 
     res.status(200).json({ message: "Journal and all associated data deleted successfully" })

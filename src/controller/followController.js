@@ -10,6 +10,9 @@ const { displayName } = require("../utils/publicProfile")
 const { loadRelationships, blockedUserIds } = require("../services/journalReaderContext")
 const { incrementFollowerCount, decrementFollowerCount } = require("../services/followCounter")
 const { journalDiscoveryError } = require("../policy/journalAccessPolicy")
+const { notify, addFollowGroupNotification } = require("../services/notificationWriteService")
+const { retractFollow, removeFromFollowGroup } = require("../services/notificationRetractService")
+const { dedupKeyFor, runNotification } = require("../services/notificationHelpers")
 
 // For POST "/api/journals/:jid/follow"
 const followJournal = async (req, res) => {
@@ -41,7 +44,7 @@ const followJournal = async (req, res) => {
                 await incrementFollowerCount(journalId, session)
             }
 
-            return { status, title: journal.title }
+            return { status, title: journal.title, authorId: journal.authorId } // Required for notification and http response
         })
     } catch (error) {
 
@@ -69,6 +72,15 @@ const followJournal = async (req, res) => {
     const message = result.status === "active"
         ? `You are now following '${result.title}'`
         : `Your request to follow '${result.title}' is awaiting the author's approval`
+
+    // Notify the journal author that someone followed or requested to follow their journal.
+    // Public, friends, and subscribed journals share one followed row. Anything else shares one request row.
+    runNotification(() => addFollowGroupNotification({
+        type: result.status === "active" ? "journey_followed" : "follow_request",
+        recipientId: result.authorId,
+        actorId: followerId,
+        journalId
+    }))
 
     res.status(201).json({
         message,
@@ -100,8 +112,11 @@ const unfollowJournal = async (req, res) => {
         const relationships = await loadRelationships(followerId, [journal.authorId], session)
         const revealTitle = !journalDiscoveryError(journal, followerId, relationships)
 
-        return { revealTitle, title: journal.title, previousStatus: deleted.status }
+        return { revealTitle, title: journal.title, previousStatus: deleted.status, authorId: journal.authorId }
     })
+
+    // Remove the follower from the author's follow group, and retract any notification that was sent to the author.
+    runNotification(() => retractFollow({ journalId, authorId: result.authorId, followerId }))
 
     const target = result.revealTitle ? ` '${result.title}'` : ""
     const message = (result.previousStatus === "pending")
@@ -182,18 +197,7 @@ const reviewFollower = async (req, res) => {
         // Approve Follower
         if (decision === "active") {
             const follower = await User.findById(followerId).select(PUBLIC_PROFILE_FIELDS).session(session)
-
-            // The user document is gone. Remove the orphaned follow and commit that cleanup.
-            // A throw here would roll the delete back, so the 404 is sent after the transaction.
-            if (!follower) {
-                const removed = await Follow.findOneAndDelete({ journalId, followerId }, { session })
-
-                if (removed?.status === "active") {
-                    await decrementFollowerCount(journalId, session)
-                }
-
-                return { action: "missingUser", removed: Boolean(removed) }
-            }
+            if (!follower) throw httpError(404, "This user no longer exists")
 
             const updated = await Follow.findOneAndUpdate(
                 { journalId, followerId, status: "pending" },
@@ -216,7 +220,6 @@ const reviewFollower = async (req, res) => {
         }
 
         // "rejected" is not stored. It deletes the row, whether it was pending or active.
-        // A deleted user populates as null, and displayName falls back to "This user".
         const deleted = await Follow.findOneAndDelete({ journalId, followerId }, { session }).populate("followerId", PUBLIC_PROFILE_FIELDS)
 
         if (!deleted) throw httpError(404, "No follow request exists for this user")
@@ -232,14 +235,25 @@ const reviewFollower = async (req, res) => {
         }
     })
 
+    const authorId = req.userObj._id
+    runNotification(async () => {
+        if (result.action === "approved") {
 
-    if (result.action === "missingUser") {
-        return res.status(404).json({
-            message: result.removed
-                ? "This user no longer exists, so the follow record was removed"
-                : "This user no longer exists"
-        })
-    }
+            // The author just approved this person, so the request row loses them and stays where it is.
+            await removeFromFollowGroup({ journalId, authorId, followerId, type: "follow_request" })
+            await notify({
+                type: "follow_approved",
+                recipientIds: [followerId],
+                actorId: authorId,
+                refs: { journalId },
+                dedupKey: dedupKeyFor.followApproved(journalId)
+            })
+            return
+        }
+
+        // Rejected or removed. The follower is not told.
+        await retractFollow({ journalId, authorId, followerId })
+    })
 
     const messages = {
         approved: `${result.name} can now follow '${result.title}'`,

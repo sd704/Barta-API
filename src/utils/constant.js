@@ -52,6 +52,39 @@ const MAX_COVER_LENGTH = 700000
 
 const SUBSCRIPTION_PRICE = { amount: 0, currency: "rupee" }
 
+const NOTIFICATION_TYPES = [
+    "connection_request",       // A friend request was sent. Goes to the person who received request.
+    "connection_accepted",      // A friend request was accepted. Goes to the person who sent it.
+    "journey_followed",         // Someone followed a journal. Goes to the journal's owner.
+    "follow_request",           // Someone asked to follow a selected journal. Goes to the journal's owner.
+    "follow_approved",          // A follow request was approved. Goes to the follower.
+    "follow_approved_summary",  // A journal went public and its pending requests were approved together. One row goes to the owner.
+    "follow_removed",           // The journal became private, or friends-only and they are not a friend, so this follower or requester was removed. One row per journal, goes to the former follower.
+    "journal_access_changed",   // A visibility change took full access away (a non-payer when it went subscribed) or gave it back. One row per journal, goes to the follower.
+    "journal_deleted",          // The journal was deleted. One row per follower. Stores the journal title and author name, and no journal id, because the journal is gone.
+    "journal_created",          // An author a person pays started a journal. One row per subscriber. The author and the journal are loaded when the list is read.
+    "journey_entry",            // A new entry, or an entry that became readable. Goes to the journal's active followers.
+    "journey_completed",        // A journal was marked completed. Goes to the journal's active followers.
+    "post_likes",               // People liked an entry, kept as one row. Goes to the entry's author.
+    "post_comment",             // Someone commented on an entry. Goes to the journal's owner.
+    "journal_comment",          // Someone commented on a journal. Goes to the journal's owner.
+    "comment_reply"             // Someone replied in a thread. Goes to the comment's author and everyone who already replied.
+]
+
+// Filters on the notifications page.
+const NOTIFICATION_FILTERS = {
+    connections: ["connection_request", "connection_accepted"],
+    journals: ["journey_followed", "follow_request", "follow_approved", "follow_approved_summary", "follow_removed", "journal_access_changed", "journal_deleted", "journal_created", "journey_entry", "journey_completed", "journal_comment"],
+    posts: ["post_likes", "post_comment"],
+    comments: ["post_comment", "journal_comment"],
+    replies: ["comment_reply"]
+}
+
+const NOTIFICATION_ACTORS_SHOWN = 5 // How many people a grouped shows, Likes row show 5 people + remaining count
+const NOTIFICATION_EXCERPT_MAX = 160 // Entry preview length in row
+const NOTIFICATION_COMMENT_PREVIEW_MAX = 200 // Comment preview length in row
+const NOTIFICATION_TTL_SECONDS = 6 * 30 * 24 * 60 * 60 // 6 months
+
 const DEFAULT_PAGE_LIMIT = 12
 const DEFAULT_LIST_LIMIT = 20
 const MAX_PAGE_LIMIT = 50
@@ -60,8 +93,8 @@ const REQUEST_TIMEOUT_MS = 15 * 1000
 const SUMMARY_RETRIES = 2 // Extra tries after the first summary request fails
 const SUMMARY_TEXT_MAX = 20000
 
-const SUMMARY_QUERY = `The following JSON data is from a Journal, which has Chapters, and Chapters has Entries. 
-Summarize this data into a paragraph or two, which is easy to read, should be less than 1000 characters. 
+const SUMMARY_QUERY = `The following JSON data is from a Journal, which has Chapters, and Chapters has Entries.
+Summarize this data into a paragraph or two, which is easy to read, should be less than 1000 characters.
 You don't have to mention chapter/entry title or numbers (optional), we just need the jist of what this whole journal/journey is about.
 The output should be strictly a string, without quotes.`
 
@@ -103,6 +136,12 @@ module.exports = {
     COVER_PATTERN,
     MAX_COVER_LENGTH,
     SUBSCRIPTION_PRICE,
+    NOTIFICATION_TYPES,
+    NOTIFICATION_FILTERS,
+    NOTIFICATION_ACTORS_SHOWN,
+    NOTIFICATION_EXCERPT_MAX,
+    NOTIFICATION_COMMENT_PREVIEW_MAX,
+    NOTIFICATION_TTL_SECONDS,
     DEFAULT_PAGE_LIMIT,
     DEFAULT_LIST_LIMIT,
     MAX_PAGE_LIMIT,
@@ -112,4 +151,3 @@ module.exports = {
     ENTRY_FIELDS,
     SUMMARY_QUERY
 }
-

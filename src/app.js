@@ -12,6 +12,7 @@ const entryRouter = require("./routes/entryRouter")
 const engagementRouter = require("./routes/engagementRouter")
 const commentRouter = require("./routes/commentRouter")
 const subscriptionRouter = require("./routes/subscriptionRouter")
+const notificationRouter = require("./routes/notificationRouter")
 const { notFound, errorHandler } = require("./middleware/errorHandler")
 
 const cors = require('cors')
@@ -41,6 +42,7 @@ app.use("/", entryRouter)
 app.use("/", engagementRouter)
 app.use("/", commentRouter)
 app.use("/", subscriptionRouter)
+app.use("/", notificationRouter)
 
 // After every router. notFound answers unmatched routes. errorHandler answers thrown errors.
 app.use(notFound)

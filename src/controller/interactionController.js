@@ -8,6 +8,9 @@ const { loadReaderContextForJournal } = require("../services/journalReaderContex
 const { entryInteractionError } = require("../policy/journalAccessPolicy")
 const { incrementLikeCount, decrementLikeCount } = require("../services/likeCounter")
 const { incrementBookmarkCount, decrementBookmarkCount } = require("../services/bookmarkCounter")
+const { addLikeNotification } = require("../services/notificationWriteService")
+const { removeLikeNotification } = require("../services/notificationRetractService")
+const { runNotification } = require("../services/notificationHelpers")
 
 // Shared authorization for like and save, both adding and removing.
 const assertEntryInteraction = async (userId, journalId, entryId, session) => {
@@ -53,6 +56,11 @@ const addReaction = async (req, res, options) => {
 
     const updated = await Entry.findById(entryId).select(options.countField).lean() // null if the entry was deleted right after the commit.
 
+    // Send notification after commit
+    if (updated && options.afterCommit) {
+        options.afterCommit(req, updated[options.countField]) // (req, count) => runNotification(() => addLikeNotification({}))
+    }
+
     res.status(201).json({
         message: options.createdMessage(req.entry.title),
         data: {
@@ -80,6 +88,11 @@ const removeReaction = async (req, res, options) => {
 
     const updated = await Entry.findById(entryId).select(options.countField).lean() // null if the entry was deleted right after the commit.
 
+    // Send notification after commit
+    if (updated && options.afterCommit) {
+        options.afterCommit(req, updated[options.countField]) // (req, count) => runNotification(() => addLikeNotification({}))
+    }
+
     res.status(200).json({
         message: options.removedMessage(title),
         data: {
@@ -94,6 +107,13 @@ const likeEntry = (req, res) => addReaction(req, res, {
     Model: Like,
     increment: incrementLikeCount,
     countField: "likeCount",
+    afterCommit: (req, likeCount) => runNotification(() => addLikeNotification({
+        recipientId: req.entry.authorId,
+        actorId: req.userObj._id,
+        journalId: req.journal._id,
+        entryId: req.entry._id,
+        actorCount: likeCount
+    })),
     createdMessage: title => `You liked '${title}'`,
     duplicateMessage: title => `You have already liked '${title}'`
 })
@@ -103,6 +123,12 @@ const unlikeEntry = (req, res) => removeReaction(req, res, {
     Model: Like,
     decrement: decrementLikeCount,
     countField: "likeCount",
+    afterCommit: (req, likeCount) => runNotification(() => removeLikeNotification({
+        recipientId: req.entry.authorId,
+        actorId: req.userObj._id,
+        entryId: req.entry._id,
+        actorCount: likeCount
+    })),
     removedMessage: title => `You removed your like from '${title}'`,
     missingMessage: title => `You have not liked '${title}'`
 })

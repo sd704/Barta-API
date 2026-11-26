@@ -8,6 +8,9 @@ const { participantKey } = require("../utils/participantKey")
 const { decrementFollowerCount } = require("../services/followCounter")
 const { runInTransaction } = require("../utils/transaction")
 const { blockedUserCard } = require("../utils/publicProfile")
+const { notify, markAccepted } = require("../services/notificationWriteService")
+const { retract, retractBetweenUsers, retractFollow } = require("../services/notificationRetractService")
+const { dedupKeyFor, runNotification } = require("../services/notificationHelpers")
 
 
 // Helper Functions
@@ -41,6 +44,15 @@ const sendConnectRequest = async (req, res, next) => {
     )
 
     await populateUsers(connectionObj)
+
+    // Notify receiver about this connection request. If the receiver has blocked the sender, the notification will not be sent.    
+    runNotification(() => notify({
+        type: "connection_request",
+        recipientIds: [targetUserId],
+        actorId: userId,
+        dedupKey: dedupKeyFor.connectionRequest(userId)
+    }))
+
     return res.status(200).json({ message: `Connection request sent successfully!`, data: formatResponse(connectionObj) })
 }
 
@@ -74,6 +86,21 @@ const acceptRequest = async (req, res, next) => {
 
     if (updated) {
         await populateUsers(updated)
+
+        runNotification(async () => {
+
+            // Mark request accepted in receiver's notification list
+            await markAccepted({ recipientId: userId, dedupKey: dedupKeyFor.connectionRequest(targetUserId) })
+
+            // Notify sender this request was accepted
+            await notify({
+                type: "connection_accepted",
+                recipientIds: [targetUserId],
+                actorId: userId,
+                dedupKey: dedupKeyFor.connectionAccepted(userId)
+            })
+        })
+
         return res.status(200).json({ message: `Connection request accepted!`, data: formatResponse(updated) })
     }
 
@@ -95,6 +122,10 @@ const rejectRequest = async (req, res, next) => {
 
     if (deleted) {
         await populateUsers(deleted)
+
+        // Delete the connection_request row in receivers notification list.
+        runNotification(() => retract({ recipientId: userId, dedupKey: dedupKeyFor.connectionRequest(targetUserId) }))
+
         return res.status(200).json({ message: `Connection request rejected!`, data: formatResponse2(deleted, "rejected") })
     }
 
@@ -107,30 +138,41 @@ const withdrawRequest = async (req, res, next) => {
     const deleted = await Connection.findOneAndDelete({ senderId: userId, receiverId: targetUserId, status: "interested" })
 
     if (deleted) {
+
         // Even though the document is deleted from DB, the returned object is still a full Mongoose document in memory. So populate works fine.
         await populateUsers(deleted)
+
+        // Delete the connection_request row in receivers notification list.
+        runNotification(() => retract({ recipientId: targetUserId, dedupKey: dedupKeyFor.connectionRequest(userId) }))
+
         return res.status(200).json({ message: `Connection request withdrawn!`, data: formatResponse2(deleted, "withdraw") })
     }
 
     return res.status(404).json({ message: `Connection does not exist!` })
 }
 
-const removeRequest = async (req, res, next) => {
+const removeConnection = async (req, res, next) => {
     const { userId, targetUserId } = getUserAndTarget(req)
     const participants = participantKey(userId, targetUserId)
 
+    // Follows this removal ended. Reset on each try, because a retry runs the work again.
+    let endedFollows = []
+
     const removed = await runInTransaction(async session => {
+        endedFollows = []
         const connection = await Connection.findOneAndDelete({ participants, status: "accepted" }, { session })
         if (!connection) return null
 
         // Each person may follow the other's friends-only journals. Those follows end with the friendship.
         // Public, selected, subscribed, and private follows stay.
-        const journals = await Journal.find({ authorId: { $in: [userId, targetUserId] }, visibility: "friends" })
-            .select("_id authorId").session(session)
+        const journals = await Journal.find({ authorId: { $in: [userId, targetUserId] }, visibility: "friends" }).select("_id authorId").session(session)
 
         for (const journal of journals) {
             const followerId = journal.authorId.equals(userId) ? targetUserId : userId
             const deleted = await Follow.findOneAndDelete({ followerId, journalId: journal._id }, { session })
+            if (deleted) {
+                endedFollows.push({ journalId: journal._id, authorId: journal.authorId, followerId })
+            }
 
             if (deleted?.status === "active") {
                 await decrementFollowerCount(journal._id, session)
@@ -142,6 +184,21 @@ const removeRequest = async (req, res, next) => {
 
     if (removed) {
         await populateUsers(removed)
+
+        // The request and accepted rows from this friendship, on both sides, and the friends-only follows it ended.
+        runNotification(async () => {
+            await retract({
+                $or: [
+                    { recipientId: userId, dedupKey: { $in: [dedupKeyFor.connectionRequest(targetUserId), dedupKeyFor.connectionAccepted(targetUserId)] } },
+                    { recipientId: targetUserId, dedupKey: { $in: [dedupKeyFor.connectionRequest(userId), dedupKeyFor.connectionAccepted(userId)] } }
+                ]
+            })
+
+            for (const follow of endedFollows) {
+                await retractFollow(follow)
+            }
+        })
+
         return res.status(200).json({ message: `Connection removed successfully!`, data: formatResponse2(removed, "remove") })
     }
 
@@ -158,6 +215,10 @@ const blockRequest = async (req, res, next) => {
     const connectionObj = { senderId: userId, receiverId: targetUserId }
     const blockRequest = new BlockList(connectionObj)
     await blockRequest.save()
+
+    // Unblock does not bring these back.
+    runNotification(() => retractBetweenUsers(userId, targetUserId))
+
     return res.status(200).json({
         message: `User blocked successfully!`,
         data: blockedUserCard(targetUser)
@@ -179,4 +240,4 @@ const unblockRequest = async (req, res, next) => {
     return res.status(200).json({ message: `User un-blocked successfully!` })
 }
 
-module.exports = { sendConnectRequest, ignoreRequest, acceptRequest, rejectRequest, withdrawRequest, removeRequest, blockRequest, unblockRequest }
+module.exports = { sendConnectRequest, ignoreRequest, acceptRequest, rejectRequest, withdrawRequest, removeConnection, blockRequest, unblockRequest }

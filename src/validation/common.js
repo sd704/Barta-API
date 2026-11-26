@@ -1,6 +1,6 @@
 const { normalizeId } = require("../utils/objectId")
 const { COVER_PATTERN, MAX_COVER_LENGTH, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, DEFAULT_LIST_LIMIT } = require("../utils/constant")
-const ID_LABELS = { jid: "Journal ID", eid: "Entry ID", cid: "Chapter ID", uid: "User ID", commentId: "Comment ID" }
+const ID_LABELS = { jid: "Journal ID", eid: "Entry ID", cid: "Chapter ID", uid: "User ID", commentId: "Comment ID", nid: "Notification ID" }
 
 // JSON object verification
 const isPlainObject = value =>

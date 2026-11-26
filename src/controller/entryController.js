@@ -10,6 +10,9 @@ const { paginatedResponse } = require("../utils/apiResponse")
 const { httpError } = require("../utils/httpError")
 const { refreshEntryStats } = require("../services/journalStats")
 const { runInTransaction } = require("../utils/transaction")
+const { notifyJournalFollowersOfEntry } = require("../services/notificationWriteService")
+const { retract } = require("../services/notificationRetractService")
+const { runNotification } = require("../services/notificationHelpers")
 
 // The chapter id, if the chapter belongs to this journal
 const findChapterId = (journal, chapterId) => {
@@ -95,12 +98,17 @@ const createEntry = async (req, res) => {
         return entry
     })
 
+    // Notify the followers of this Journal that a new entry was added.
+    runNotification(() => notifyJournalFollowersOfEntry(createdEntry._id))
+
     await refreshJournalSummary(req.journal._id) // After commit. A failed transaction throws before this line. A summary failure keeps the old summary.
     res.status(201).json({ message: "Entry created successfully", data: createdEntry })
 }
 
 // For PATCH "/api/entries/:eid", Journal Author only
 const updateEntry = async (req, res) => {
+    let previousVisibility = req.entry.visibility
+
     const updatedEntry = await runInTransaction(async session => {
         const journal = await Journal.findOne({ _id: req.journal._id, authorId: req.userObj._id }).session(session)
         const entry = await Entry.findOne({ _id: req.entry._id, authorId: req.userObj._id }).session(session)
@@ -127,6 +135,7 @@ const updateEntry = async (req, res) => {
         }
 
         const wasMilestone = (entry.type === "milestone")
+        previousVisibility = entry.visibility
 
         Object.assign(entry, updates)
         await entry.save({ session })
@@ -142,6 +151,12 @@ const updateEntry = async (req, res) => {
         await journal.save({ session })
         return entry
     })
+
+    // If visibility change changes access, update followers.
+    // Followers who can read it now, and never had it, are told once. Followers who lost access are handled when they read the list.
+    if (updatedEntry.visibility !== previousVisibility) {
+        runNotification(() => notifyJournalFollowersOfEntry(updatedEntry._id))
+    }
 
     await refreshJournalSummary(req.journal._id) // After commit. A failed transaction throws before this line. A summary failure keeps the old summary.
     res.status(200).json({ message: "Entry updated successfully", data: updatedEntry })
@@ -163,6 +178,9 @@ const deleteEntry = async (req, res) => {
         await refreshEntryStats(journal, session)
         await journal.save({ session })
     })
+
+    // Remove all notifications related to this entry and emit to users who have notifications about this entry
+    runNotification(() => retract({ entryId: req.entry._id }))
 
     await refreshJournalSummary(req.journal._id) // After commit. A failed transaction throws before this line. A summary failure keeps the old summary.
     res.status(200).json({ message: "Entry and all associated interactions deleted successfully" })

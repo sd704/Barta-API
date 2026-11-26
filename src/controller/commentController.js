@@ -12,6 +12,9 @@ const { paginatedResponse } = require("../utils/apiResponse")
 const { PUBLIC_PROFILE_FIELDS } = require("../utils/constant")
 const { publicProfile, commentAuthor } = require("../utils/publicProfile")
 const { participantKey } = require("../utils/participantKey")
+const { notify } = require("../services/notificationWriteService")
+const { retractComment } = require("../services/notificationRetractService")
+const { dedupKeyFor, runNotification } = require("../services/notificationHelpers")
 
 // Comment shape for list, get, create, reply, and update
 const formatComment = (comment, author, options = {}) => ({
@@ -187,6 +190,15 @@ const createComment = async (req, res) => {
         return comment
     })
 
+    // Emit notification to Author
+    runNotification(() => notify({
+        type: createdComment.entryId ? "post_comment" : "journal_comment",
+        recipientIds: [req.journal.authorId],
+        actorId: req.userObj._id,
+        refs: { journalId: createdComment.journalId, entryId: createdComment.entryId, commentId: createdComment._id },
+        dedupKey: dedupKeyFor.comment(createdComment._id)
+    }))
+
     res.status(201).json({
         message: "Your comment was added",
         data: formatComment(createdComment, publicProfile(req.userObj), {
@@ -222,6 +234,29 @@ const createReply = async (req, res) => {
         // A reply follows its parent: an entry reply increments the entry, a journal reply increments the journal.
         await incrementCommentCount({ journalId: parent.journalId, entryId: parent.entryId }, session)
         return comment
+    })
+
+    // The original commenter and everyone else who replied in this thread. notify drops the replier and blocked pairs.
+    runNotification(async () => {
+        const parent = await Comment.findById(createdComment.parentId).select("userId").lean()
+        if (!parent) return
+
+        // Get distinct user IDs where parentId == parent._id.
+        const repliers = await Comment.distinct("userId", { parentId: parent._id })
+
+        // Emit notification to everyone in thread
+        await notify({
+            type: "comment_reply",
+            recipientIds: [parent.userId, ...repliers],
+            actorId: req.userObj._id,
+            refs: {
+                journalId: createdComment.journalId,
+                entryId: createdComment.entryId,
+                commentId: createdComment._id,
+                parentCommentId: parent._id
+            },
+            dedupKey: dedupKeyFor.comment(createdComment._id)
+        })
     })
 
     res.status(201).json({
@@ -309,6 +344,13 @@ const hideComment = async (req, res) => {
         return { comment, message: hideMessage({ nextHidden: comment.isHidden, parentHidden }) }
     })
 
+    // Showing it again restores nothing.
+    if (result.comment.isHidden) {
+
+        // Remove comment related notifications and Emit to users who have received notifications about this comment
+        runNotification(() => retractComment(result.comment))
+    }
+
     await result.comment.populate(AUTHOR_POPULATE)
 
     res.status(200).json({
@@ -335,8 +377,11 @@ const deleteComment = async (req, res) => {
             session
         )
 
-        return { deletedCount: deleted.deletedCount, isReply: Boolean(comment.parentId) }
+        return { deletedCount: deleted.deletedCount, isReply: Boolean(comment.parentId), comment: { _id: comment._id, parentId: comment.parentId } }
     })
+
+    // Remove comment related notifications and Emit to users who have received notifications about this comment
+    runNotification(() => retractComment(result.comment))
 
     const message = result.deletedCount > 1
         ? "Your comment and its replies were deleted"
@@ -392,5 +437,3 @@ module.exports = {
     listReplies,
     createReply
 }
-
-

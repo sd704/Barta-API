@@ -81,6 +81,7 @@ const deleteAccountData = async (userId, session) => {
         .map(chat => chat._id)
     await Chat.deleteMany({ _id: { $in: deadChatIds } }, { session })
 
+    return { journalIds: ownJournalIds } // Notification cleanup after commit needs these, because the journals are gone by then.
 }
 
 module.exports = { deleteAccountData }
