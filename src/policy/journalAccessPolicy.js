@@ -2,7 +2,7 @@
 // journalAccess, journalReaderContext and controllers use these after already loading data
 
 // Pair key for Connection.participants and Blocklist.participants
-const { participantKey } = require("../utils/participantKey")
+const { participantKey } = require("../utils/participantKeyHelper")
 
 // Author check
 const isAuthor = (journal, userId) => journal.authorId.equals(userId)
@@ -81,14 +81,14 @@ const canReadEntry = (entry, journal, userId, relationships, followedIds, subscr
     })
 }
 
-// followController calls this before creating a follow. Null means the request may continue to the payment and status rules.
+// followJournal (engagementController) calls this before creating a follow. Null means the request may continue to the payment and status rules.
 const journalDiscoveryError = (journal, userId, relationships) => {
     if (isAuthor(journal, userId)) return { statusCode: 403, message: "You cannot follow your own journal" }
 
     return isJournalHiddenFromViewer(journal, userId, relationships) ? { statusCode: 404, message: "Journal does not exist" } : null
 }
 
-// interactionController and commentController recheck an entry inside the transaction, in case access changed after middleware ran.
+// engagementController (like and save) and commentController recheck an entry inside the transaction, in case access changed after middleware ran.
 const entryInteractionError = (journal, entry, userId, relationships, followedIds, subscribedAuthorIds) => {
     if (isJournalHiddenFromViewer(journal, userId, relationships)) {
         return { statusCode: 404, message: "Journal does not exist" }

@@ -1,19 +1,19 @@
 const express = require("express")
 const { tokenAuth } = require("../middleware/tokenAuth")
 const { userIdFormat, requireUserExists } = require("../middleware/userIdValidation")
-const { validateIds } = require("../validation/common")
+const { validateIds } = require("../middleware/paramValidation")
+const { pagination } = require("../middleware/pagination")
 const { validateJournalQuery } = require("../middleware/journalQueryValidation")
 const { validateCreateJournal, validateUpdateJournal } = require("../middleware/journalBodyValidation")
 const { loadJournal, requireJournalAuthor, resolveJournalAccess } = require("../middleware/journalAccess")
-const { getOwnJournals, getUserJournals, getJournal, createJournal, updateJournal, deleteJournal } = require("../controller/journalController")
-const { getChapters, deleteChapter } = require("../controller/chapterController")
+const { getOwnJournals, getUserJournals, getJournal, createJournal, updateJournal, deleteJournal, getChapters, deleteChapter } = require("../controller/journalController")
 const journalRouter = express.Router()
 
 journalRouter.get("/api/journals",
-    tokenAuth, validateJournalQuery, getOwnJournals)
+    tokenAuth, validateJournalQuery, pagination, getOwnJournals)
 
 journalRouter.get("/api/users/:uid/journals",
-    tokenAuth, userIdFormat, validateJournalQuery, requireUserExists, getUserJournals)
+    tokenAuth, userIdFormat, validateJournalQuery, requireUserExists, pagination, getUserJournals)
 
 journalRouter.post("/api/journals",
     tokenAuth, validateCreateJournal, createJournal)

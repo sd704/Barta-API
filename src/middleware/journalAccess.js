@@ -1,6 +1,6 @@
 const { Journal } = require("../model/journal")
-const { loadAccessFlagsForJournal } = require("../services/journalReaderContext")
-const { loadEntryWithJournal } = require("../services/entryLoader")
+const { loadAccessFlagsForJournal } = require("../services/journalReaderContextHelper")
+const { loadEntryWithJournal } = require("../services/entryLoaderHelper")
 const { resolveAccessMode, canReadEntryWithAccess } = require("../policy/journalAccessPolicy")
 
 // Load Journal from DB for Routes with :jid

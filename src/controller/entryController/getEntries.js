@@ -1,0 +1,29 @@
+const { Entry } = require("../../model/entry")
+const { readableEntryVisibilities } = require("../../policy/journalAccessPolicy")
+const { paginatedResponse } = require("../../utils/apiResponseHelper")
+
+// For GET "/api/journals/:jid/entries"
+const getEntries = async (req, res) => {
+    const { page, limit, skip } = req.pagination
+    const query = { journalId: req.journal._id }
+    const visibility = readableEntryVisibilities(req.journalAccess)
+
+    if (visibility) {
+        query.visibility = { $in: visibility }
+    }
+
+    const [entries, total] = await Promise.all([
+        Entry.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+        Entry.countDocuments(query)
+    ])
+
+    res.status(200).json(paginatedResponse(
+        "Journal entries retrieved successfully",
+        entries,
+        total,
+        page,
+        limit
+    ))
+}
+
+module.exports = { getEntries }

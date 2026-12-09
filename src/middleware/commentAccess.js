@@ -4,8 +4,8 @@ const { Entry } = require("../model/entry")
 const { BlockList } = require("../model/blocklist")
 const { commentsClosedMessage } = require("../policy/journalRules")
 const { commentScopeError } = require("../policy/journalAccessPolicy")
-const { loadEntryWithJournal } = require("../services/entryLoader")
-const { participantKey } = require("../utils/participantKey")
+const { loadEntryWithJournal } = require("../services/entryLoaderHelper")
+const { participantKey } = require("../utils/participantKeyHelper")
 
 // Check is comment allowed on Journal/Entry
 const requireCommentsOpen = (req, res, next) => {

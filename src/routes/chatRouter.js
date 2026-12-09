@@ -6,9 +6,11 @@ const express = require('express')
 const chatRouter = express.Router()
 
 // Get messages exchanged with a particular user
-chatRouter.get('/api/chats/:uid', tokenAuth, userIdFormat, pagination, getMessages)
+chatRouter.get('/api/chats/:uid',
+    tokenAuth, userIdFormat, pagination, getMessages)
 
 // Get list of users with existing chat
-chatRouter.get('/api/chats', tokenAuth, pagination, getChats)
+chatRouter.get('/api/chats',
+    tokenAuth, pagination, getChats)
 
 module.exports = chatRouter

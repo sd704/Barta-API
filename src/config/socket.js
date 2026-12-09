@@ -8,10 +8,11 @@ const { Chat } = require('../model/chat')
 const { Connection } = require("../model/connection")
 const { BlockList } = require("../model/blocklist")
 const { CHAT_USER_FIELDS, MESSAGE_TEXT_MAX } = require("../utils/constant")
-const { visibleChatUser } = require("../utils/publicProfile")
-const { participantKey } = require("../utils/participantKey")
-const { normalizeId } = require("../utils/objectId")
-const { loadRelationships } = require("../services/journalReaderContext")
+const { visibleChatUser } = require("../utils/publicProfileHelper")
+const { participantKey } = require("../utils/participantKeyHelper")
+const { normalizeId } = require("../validation/objectIdValidation")
+const { loadRelationships } = require("../services/journalReaderContextHelper")
+const { setIO } = require("../realtime/emitter")
 
 // Simple Map of online user IDs and count no. of logged in devices
 const onlineUsers = new Map() // [ {uid, count} ]
@@ -38,6 +39,7 @@ const findChatConnection = async (userId, targetUserId) => {
 
 const initializeSocket = (server) => {
     const io = socket(server, { cors: { origin: "http://localhost:5173", credentials: true } })
+    setIO(io) // Lets the notification service emit to a user's room without importing this file
 
     // Socket Middleware for token auth
     io.use(async (socket, next) => {

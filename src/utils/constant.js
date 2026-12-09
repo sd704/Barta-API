@@ -5,7 +5,6 @@ const GENDERS = ["male", "female", "other"]
 
 const SAFE_DATA = ["_id", "firstName", "lastName", "fullName", "email", "about", "description", "age", "gender", "pfp"]
 const ALLOWED_UPDATES = ["firstName", "lastName", "about", "description", "age", "gender", "pfp"]
-const CONNECTION_SAFE_DATA = ["senderId", "receiverId", "status", "createdAt"]
 const PUBLIC_PROFILE_FIELDS = ["firstName", "lastName", "fullName", "pfp", "about"]
 const AUTHOR_CARD_FIELDS = ["firstName", "lastName", "fullName", "pfp"]
 const USER_NAME_FIELDS = ["firstName", "lastName", "fullName"]
@@ -85,9 +84,8 @@ const NOTIFICATION_EXCERPT_MAX = 160 // Entry preview length in row
 const NOTIFICATION_COMMENT_PREVIEW_MAX = 200 // Comment preview length in row
 const NOTIFICATION_TTL_SECONDS = 6 * 30 * 24 * 60 * 60 // 6 months
 
-const DEFAULT_PAGE_LIMIT = 12
-const DEFAULT_LIST_LIMIT = 20
-const MAX_PAGE_LIMIT = 50
+const DEFAULT_PAGE_LIMIT = 10 // Used when the client sends no valid limit, on every list route
+const MAX_PAGE_LIMIT = 50 // A larger limit is reduced to this
 
 const REQUEST_TIMEOUT_MS = 15 * 1000
 const SUMMARY_RETRIES = 2 // Extra tries after the first summary request fails
@@ -105,7 +103,6 @@ module.exports = {
     GENDERS,
     SAFE_DATA,
     ALLOWED_UPDATES,
-    CONNECTION_SAFE_DATA,
     PUBLIC_PROFILE_FIELDS,
     AUTHOR_CARD_FIELDS,
     USER_NAME_FIELDS,
@@ -143,7 +140,6 @@ module.exports = {
     NOTIFICATION_COMMENT_PREVIEW_MAX,
     NOTIFICATION_TTL_SECONDS,
     DEFAULT_PAGE_LIMIT,
-    DEFAULT_LIST_LIMIT,
     MAX_PAGE_LIMIT,
     SUMMARY_RETRIES,
     REQUEST_TIMEOUT_MS,

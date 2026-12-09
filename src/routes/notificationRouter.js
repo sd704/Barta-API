@@ -1,22 +1,22 @@
 const express = require("express")
 const { tokenAuth } = require("../middleware/tokenAuth")
-const { validateIds } = require("../validation/common")
-const { validateNotificationListQuery, validateNoQuery, validateReadAll } = require("../middleware/notificationValidation")
-const { validateNoFields } = require("../middleware/engagementValidation")
+const { validateIds } = require("../middleware/paramValidation")
+const { pagination } = require("../middleware/pagination")
+const { validateNotificationListQuery, validateReadAll } = require("../middleware/notificationValidation")
 const { getNotifications, getNotificationSummary, getNotificationCounts, markNotificationRead, markAllNotificationsRead } = require("../controller/notificationController")
 const notificationRouter = express.Router()
 
 // Get notifications
 notificationRouter.get("/api/notifications",
-    tokenAuth, validateNotificationListQuery, getNotifications)
+    tokenAuth, validateNotificationListQuery, pagination, getNotifications)
 
 // Get total and unread count    
 notificationRouter.get("/api/notifications/counts",
-    tokenAuth, validateNoQuery, getNotificationCounts)
+    tokenAuth, getNotificationCounts)
 
 // Summary for this week for UI sidebar
 notificationRouter.get("/api/notifications/summary",
-    tokenAuth, validateNoQuery, getNotificationSummary)
+    tokenAuth, getNotificationSummary)
 
 // Mark as read for all notifications under a filter.
 notificationRouter.post("/api/notifications/read-all",
@@ -24,6 +24,6 @@ notificationRouter.post("/api/notifications/read-all",
 
 // Mark a single notification as read    
 notificationRouter.patch("/api/notifications/:nid/read",
-    tokenAuth, validateIds("nid"), validateNoFields, markNotificationRead)
+    tokenAuth, validateIds("nid"), markNotificationRead)
 
 module.exports = notificationRouter

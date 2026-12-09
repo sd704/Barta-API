@@ -8,16 +8,16 @@ const express = require('express')
 const connectionRouter = express.Router()
 
 // List of received connection requests (not accepted)
-connectionRouter.get('/api/connections/received', tokenAuth, pagination, getBlockList, receivedRequests)
+connectionRouter.get('/api/connections/received', tokenAuth, getBlockList, pagination, receivedRequests)
 
 // List of sent connection requests (not accepted)
-connectionRouter.get('/api/connections/sent', tokenAuth, pagination, getBlockList, sentRequests)
+connectionRouter.get('/api/connections/sent', tokenAuth, getBlockList, pagination, sentRequests)
 
 // List of existing connections
-connectionRouter.get('/api/connections/accepted', tokenAuth, pagination, getBlockList, existingConnections)
+connectionRouter.get('/api/connections/accepted', tokenAuth, getBlockList, pagination, existingConnections)
 
 // List of users who are not connected
-connectionRouter.get('/api/connections/feed', tokenAuth, pagination, getBlockList, suggestedUsers)
+connectionRouter.get('/api/connections/feed', tokenAuth, getBlockList, pagination, suggestedUsers)
 
 // List of blocked users
 connectionRouter.get('/api/connections/blocked', tokenAuth, pagination, blockedUsers)

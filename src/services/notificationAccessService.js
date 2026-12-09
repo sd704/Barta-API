@@ -8,7 +8,7 @@ const { Subscription } = require("../model/subscription")
 const { Connection } = require("../model/connection")
 const { BlockList } = require("../model/blocklist")
 const { canReadJournal, canReadEntry } = require("../policy/journalAccessPolicy")
-const { participantKey } = require("../utils/participantKey")
+const { participantKey } = require("../utils/participantKeyHelper")
 const { asId, asObjectId, uniqueIds, runNotification } = require("./notificationHelpers")
 const { retract } = require("./notificationDeliveryService")
 

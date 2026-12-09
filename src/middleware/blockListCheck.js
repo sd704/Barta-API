@@ -1,5 +1,5 @@
 const { BlockList } = require("../model/blocklist")
-const { participantKey } = require("../utils/participantKey")
+const { participantKey } = require("../utils/participantKeyHelper")
 
 const blockListCheck = async (req, res, next) => {
     const userId = req.userObj._id

@@ -1,7 +1,8 @@
 const express = require("express")
 const { tokenAuth } = require("../middleware/tokenAuth")
-const { validateIds, validatePageQuery } = require("../validation/common")
-const { validateCommentListTarget, validateCommentTarget, validateCommentListQuery, validateNewComment, validateCommentCreate, validateCommentUpdate, validateCommentHide } = require("../middleware/engagementValidation")
+const { validateIds } = require("../middleware/paramValidation")
+const { pagination } = require("../middleware/pagination")
+const { validateCommentListTarget, validateCommentTarget, validateNewComment, validateCommentCreate, validateCommentUpdate, validateCommentHide } = require("../middleware/engagementValidation")
 const { resolveJournalAccess } = require("../middleware/journalAccess")
 const { requireCommentsOpen, loadCommentById, loadCommentParent, requireScopedCommentAccess, requireVisibleComment } = require("../middleware/commentAccess")
 const { listComments, getComment, createComment, updateComment, hideComment, deleteComment, listReplies, createReply } = require("../controller/commentController")
@@ -10,15 +11,14 @@ const commentRouter = express.Router()
 const commentContext = [loadCommentById, resolveJournalAccess, requireScopedCommentAccess]
 const parentContext = [loadCommentParent, resolveJournalAccess, requireScopedCommentAccess]
 
-
 commentRouter.get("/api/comments",
-    tokenAuth, validateCommentListTarget, ...parentContext, validateCommentListQuery, listComments)
+    tokenAuth, validateCommentListTarget, ...parentContext, pagination, listComments)
 
 commentRouter.post("/api/comments",
     tokenAuth, validateCommentTarget, ...parentContext, validateNewComment, requireCommentsOpen, createComment)
 
 commentRouter.get("/api/comments/:commentId/replies",
-    tokenAuth, validateIds("commentId"), ...commentContext, validatePageQuery, requireVisibleComment, listReplies)
+    tokenAuth, validateIds("commentId"), ...commentContext, requireVisibleComment, pagination, listReplies)
 
 commentRouter.post("/api/comments/:commentId/replies",
     tokenAuth, validateIds("commentId"), ...commentContext, validateCommentCreate, requireCommentsOpen, requireVisibleComment, createReply)

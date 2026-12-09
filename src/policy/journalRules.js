@@ -1,6 +1,6 @@
 // The allowed entry visibilities for each journal visibility live in constant.js so the schema and this check stay aligned.
 const { ENTRY_VISIBILITY_BY_JOURNAL } = require("../utils/constant")
-const { httpError } = require("../utils/httpError")
+const { httpError } = require("../utils/httpErrorHelper")
 
 // Decides the visibility stored on a new or edited entry.
 // Call it inside the entry transaction. A visibility the journal does not allow throws httpError, which rolls that transaction back.

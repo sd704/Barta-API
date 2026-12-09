@@ -1,5 +1,5 @@
 const { User } = require("../model/user")
-const { validateIds } = require("../validation/common")
+const { validateIds } = require("./paramValidation")
 
 // Format only. A malformed uid is 400 "Invalid User ID", and a valid one is rewritten to lowercase in req.params.uid.
 // Lowercase keeps the block, friend and chat keys built from it consistent.

@@ -1,0 +1,68 @@
+const { User } = require("../../model/user")
+const { Connection } = require("../../model/connection")
+const { BlockList } = require("../../model/blocklist")
+const { visibleChatUser, hiddenChatUser, blockedUserCard } = require("../../utils/publicProfileHelper")
+const { CHAT_USER_FIELDS } = require("../../utils/constant")
+const { participantKey } = require("../../utils/participantKeyHelper")
+const { findChatSummaries } = require("../../services/chatServices/chatSummaryService")
+
+const emptyConnection = { status: null, senderId: null, blockedByMe: false }
+
+// Get all users with whom loggedInUser has previously chatted
+const getChats = async (req, res) => {
+    const userId = req.userObj._id
+
+    const chats = await findChatSummaries(userId)
+
+    // remove empty chats
+    const validChats = chats.filter(chat => chat.lastMessage && chat.peerId)
+
+    // List of user Ids
+    const peerIds = validChats.map(chat => chat.peerId)
+    const participantKeys = peerIds.map(peerId => participantKey(userId, peerId))
+
+    const [users, connections, blocks] = await Promise.all([
+        User.find({ _id: { $in: peerIds } }).select(CHAT_USER_FIELDS).lean(),
+        Connection.find({ participants: { $in: participantKeys } }).lean(),
+        BlockList.find({ participants: { $in: participantKeys } }).lean()
+    ])
+
+    const userById = new Map(users.map(user => [user._id.toString(), user]))
+    const connectionByKey = new Map(connections.map(connection => [connection.participants, connection]))
+    const blockByKey = new Map(blocks.map(block => [block.participants, block]))
+
+    const data = validChats.map((chat, index) => {
+        const peerId = chat.peerId
+        const user = userById.get(peerId.toString())
+        const connection = connectionByKey.get(participantKeys[index])
+        const block = blockByKey.get(participantKeys[index])
+        const blockedByThem = Boolean(block && !block.senderId.equals(userId))
+
+        // A missing account and a person who blocked me look the same. Their profile is not sent.
+        if (!user || blockedByThem) {
+            return {
+                _id: chat._id,
+                user: hiddenChatUser(peerId),
+                lastMessage: chat.lastMessage,
+                unreadCount: chat.unreadCount,
+                connectionData: emptyConnection
+            }
+        }
+
+        return {
+            _id: chat._id,
+            user: block ? { ...blockedUserCard(user), isUnknown: false } : visibleChatUser(user),
+            lastMessage: chat.lastMessage,
+            unreadCount: chat.unreadCount,
+            connectionData: {
+                status: connection ? connection.status : null,
+                senderId: connection ? connection.senderId : null,
+                blockedByMe: Boolean(block)
+            }
+        }
+    })
+
+    res.status(200).json({ message: "Existing Chats", data })
+}
+
+module.exports = { getChats }
