@@ -1,0 +1,313 @@
+{
+    "section": 1,
+    "title": "Create the accounts",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Signup with no email or password is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": {},
+            "expect": { "status": 400, "message": "Email and password required" }
+        },
+        {
+            "step": "2",
+            "title": "A weak password is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Weak", "lastName": "Password", "email": "weak@example.com", "password": "weak" },
+            "expect": { "status": 400, "message": "Password must be 8+ characters long with uppercase, lowercase, number, and symbol" }
+        },
+        {
+            "step": "3",
+            "title": "A bad email is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Bad", "lastName": "Email", "email": "not-an-email", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "Invalid Email not-an-email!" }
+        },
+        {
+            "step": "4",
+            "title": "A bad gender is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Bad", "lastName": "Gender", "email": "x@example.com", "password": "Valid1!pass", "gender": "robot" },
+            "expect": { "status": 400, "message": "Invalid gender: robot" }
+        },
+        {
+            "step": "5",
+            "title": "An age under 18 is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Too", "lastName": "Young", "email": "young@example.com", "password": "Valid1!pass", "age": 15 },
+            "expect": { "status": 400, "message": "age must be at least 18" }
+        },
+        {
+            "step": "6",
+            "title": "Create Alice",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Alice", "lastName": "Author", "email": "alice.api.test.<RUN>@example.com", "password": "AliceTest1!", "about": "Journal author" },
+            "expect": { "status": 201, "message": "User data saved successfully" },
+            "save": { "ALICE_ID": "data._id" },
+            "storeCookieAs": "Alice"
+        },
+        {
+            "step": "7",
+            "title": "Alice cannot sign up twice",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Alice", "lastName": "Author", "email": "alice.api.test.<RUN>@example.com", "password": "AliceTest1!", "about": "Journal author" },
+            "expect": { "status": 409, "message": "An account with this email already exists" }
+        },
+        {
+            "step": "8",
+            "title": "Create Bob",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Bob", "lastName": "Reader", "email": "bob.api.test.<RUN>@example.com", "password": "BobReader1!", "about": "Reader" },
+            "expect": { "status": 201, "message": "User data saved successfully" },
+            "save": { "BOB_ID": "data._id" }
+        },
+        {
+            "step": "9",
+            "title": "Create Carol",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Carol", "lastName": "Friend", "email": "carol.api.test.<RUN>@example.com", "password": "CarolFriend1!" },
+            "expect": { "status": 201, "message": "User data saved successfully" },
+            "save": { "CAROL_ID": "data._id" }
+        },
+        {
+            "step": "10",
+            "title": "Create Dave",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Dave", "lastName": "Outsider", "email": "dave.api.test.<RUN>@example.com", "password": "DaveOutside1!" },
+            "expect": { "status": 201, "message": "User data saved successfully" },
+            "save": { "DAVE_ID": "data._id" }
+        },
+        {
+            "step": "11",
+            "title": "Login with the wrong password is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "alice.api.test.<RUN>@example.com", "password": "WrongPass1!" },
+            "expect": { "status": 401, "message": "Invalid Credentials!" }
+        },
+        {
+            "step": "12",
+            "title": "Login for an unknown email is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "nobody@example.com", "password": "AliceTest1!" },
+            "expect": { "status": 401, "message": "Invalid Credentials!" }
+        },
+        {
+            "step": "13",
+            "title": "Login rejects an email that is not a string",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": { "$ne": "" }, "password": "anything" },
+            "expect": { "status": 400, "message": "Email and password required" }
+        },
+        {
+            "step": "14",
+            "title": "Login with no body is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "expect": { "status": 400, "message": "Email and password required" }
+        },
+        {
+            "step": "15",
+            "title": "Log in as Alice and save her token",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "alice.api.test.<RUN>@example.com", "password": "AliceTest1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Alice"
+        },
+        {
+            "step": "16",
+            "title": "Log in as Bob and save his token",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "bob.api.test.<RUN>@example.com", "password": "BobReader1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Bob"
+        },
+        {
+            "step": "17",
+            "title": "Log in as Carol and save her token",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "carol.api.test.<RUN>@example.com", "password": "CarolFriend1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Carol"
+        },
+        {
+            "step": "18",
+            "title": "Log in as Dave and save his token",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "dave.api.test.<RUN>@example.com", "password": "DaveOutside1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Dave"
+        },
+        {
+            "step": "19",
+            "title": "Alice logs out",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/auth/logout",
+            "expect": { "status": 200, "message": "Logout Successful!" },
+            "storeCookieAs": "Alice"
+        },
+        {
+            "step": "20",
+            "title": "Alice logs in again",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "alice.api.test.<RUN>@example.com", "password": "AliceTest1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Alice"
+        },
+        {
+            "step": "21",
+            "title": "A null first name is rejected on signup",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": null, "lastName": "Name", "email": "null.name@example.com", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "firstName is required" },
+            "note": "No account is created."
+        },
+        {
+            "step": "21b",
+            "title": "A null last name is rejected on signup",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Real", "lastName": null, "email": "null.name@example.com", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "lastName is required" },
+            "note": "No account is created."
+        },
+        {
+            "step": "22",
+            "title": "A long about is rejected on signup",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Long", "lastName": "About", "email": "long.about@example.com", "password": "Valid1!pass", "about": "{{repeat:a:61}}" },
+            "expect": { "status": 400, "message": "about cannot exceed 60 characters" },
+            "note": "No account is created."
+        },
+        {
+            "step": "23",
+            "title": "An age that is not a number is rejected on signup",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "String", "lastName": "Age", "email": "string.age@example.com", "password": "Valid1!pass", "age": "21" },
+            "expect": { "status": 400, "message": "age must be a number" },
+            "note": "No account is created."
+        },
+        {
+            "step": "24",
+            "title": "A signup body that is not an object is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": [],
+            "expect": { "status": 400, "message": "Request body must be an object" },
+            "note": "No account is created."
+        },
+        {
+            "step": "25",
+            "title": "A missing first name is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "lastName": "Name", "email": "no.first@example.com", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "firstName is required" },
+            "note": "No account is created."
+        },
+        {
+            "step": "25b",
+            "title": "A missing last name is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Only", "email": "no.last@example.com", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "lastName is required" },
+            "note": "No account is created."
+        },
+        {
+            "step": "26",
+            "title": "A blank first name is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "   ", "lastName": "Name", "email": "blank.first@example.com", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "firstName is required" },
+            "note": "No account is created."
+        },
+        {
+            "step": "27",
+            "title": "A name that is not a string is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": 42, "lastName": "Name", "email": "number.name@example.com", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "firstName must be a string" },
+            "note": "No account is created."
+        },
+        {
+            "step": "28",
+            "title": "An email that differs only in capitals is a duplicate",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Alice", "lastName": "Again", "email": "ALICE.API.TEST.<RUN>@EXAMPLE.COM", "password": "Valid1!pass" },
+            "expect": { "status": 409, "message": "An account with this email already exists" },
+            "note": "Emails are stored in lowercase."
+        },
+        {
+            "step": "29",
+            "title": "Login with a password that is not a string is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "alice.api.test.<RUN>@example.com", "password": 12345678 },
+            "expect": { "status": 400, "message": "Email and password required" }
+        },
+        {
+            "step": "30",
+            "title": "Logout works without a session",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/auth/logout",
+            "expect": { "status": 200, "message": "Logout Successful!" },
+            "note": "Logout does not check the token."
+        }
+    ]
+}

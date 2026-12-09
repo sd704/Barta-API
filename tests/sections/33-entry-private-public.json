@@ -1,0 +1,131 @@
+{
+    "section": 33,
+    "title": "Alice makes the public entry private, then public again",
+    "notes": [
+        "Step 8: the document says Bob can remove the like again. That step is left out on purpose, because it would change Bob's like and the like count that later sections rely on. Bob's access to the entry and to the save is checked in steps 8b and 8c."
+    ],
+    "steps": [
+        {
+            "step": "1a",
+            "title": "Bob likes the public entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "statusIn": [201, 409] },
+            "note": "409 when Bob already liked this entry earlier."
+        },
+        {
+            "step": "1b",
+            "title": "Bob saves the public entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "statusIn": [201, 409] },
+            "note": "409 when Bob already saved this entry earlier."
+        },
+        {
+            "step": "1c",
+            "title": "Bob comments on the public entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<PUBLIC_ENTRY_ID>", "text": "Before it goes private" },
+            "expect": { "status": 201, "message": "Your comment was added" }
+        },
+        {
+            "step": "2",
+            "title": "Alice makes the entry private",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "visibility": "private" },
+            "expect": {
+                "status": 200,
+                "message": "Entry updated successfully",
+                "json": { "data.visibility": "private", "data.commentsAllowed": false }
+            }
+        },
+        {
+            "step": "3",
+            "title": "Bob cannot read it",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "4",
+            "title": "Bob cannot remove the like",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "5",
+            "title": "Bob cannot list its comments",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments?entryId=<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "6",
+            "title": "Bob's save is hidden",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "_id": "<PUBLIC_ENTRY_ID>" } },
+                "min": { "hiddenCount": 1 }
+            }
+        },
+        {
+            "step": "7",
+            "title": "Alice can still read the old comments",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments?entryId=<PUBLIC_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "message": "Existing comments are shown, and new comments are turned off",
+                "json": { "commentsOpen": false }
+            }
+        },
+        {
+            "step": "8",
+            "title": "Alice makes the entry public again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "visibility": "public", "commentsAllowed": true },
+            "expect": {
+                "status": 200,
+                "json": { "data.visibility": "public", "data.commentsAllowed": true }
+            }
+        },
+        {
+            "step": "8b",
+            "title": "Bob can read the entry again",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data._id": "<PUBLIC_ENTRY_ID>", "data.visibility": "public" }
+            }
+        },
+        {
+            "step": "8c",
+            "title": "Bob sees the save again",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>" } }
+            }
+        }
+    ]
+}

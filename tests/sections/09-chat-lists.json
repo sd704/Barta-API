@@ -1,0 +1,38 @@
+{
+    "section": 9,
+    "title": "Chat lists, before anyone has sent a message",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice opens her chat list",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/chats",
+            "expect": { "status": 200, "message": "Existing Chats", "type": { "data": "array" } }
+        },
+        {
+            "step": "2",
+            "title": "Alice opens her chat with Carol and finds no messages",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/chats/<CAROL_ID>",
+            "expect": { "status": 404, "message": "No messages found!" }
+        },
+        {
+            "step": "3",
+            "title": "A chat user id that is not an id is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/chats/<BAD_ID>",
+            "expect": { "status": 400, "message": "Invalid User ID" }
+        },
+        {
+            "step": "4",
+            "title": "A user with no chats gets an empty list",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/chats",
+            "expect": { "status": 200, "message": "Existing Chats", "length": { "data": 0 } }
+        }
+    ]
+}

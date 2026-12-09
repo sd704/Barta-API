@@ -1,0 +1,461 @@
+{
+    "section": 28,
+    "title": "Alice blocks Bob, then unblocks him",
+    "notes": [
+        "Step 0 is not in the document. It writes down followerCount and the follower total of <PUBLIC_JOURNAL_ID> before the block, as the section intro asks. Steps 22b-22e, 24b, 25b, 28b and 30b check follow-up claims that the document makes inside the expected result of steps 22, 24, 25, 28 and 30.",
+        "Bob must follow <PUBLIC_JOURNAL_ID> before this section, and <BOB_COMMENT_ID> must be a comment of Bob on that journal."
+    ],
+    "steps": [
+        {
+            "step": "0",
+            "title": "Alice writes down the follower count and total before the block",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers",
+            "expect": { "status": 200, "type": { "followerCount": "number", "pagination.total": "number" } },
+            "save": { "FOLLOWER_COUNT_START": "followerCount", "FOLLOWER_TOTAL_START": "pagination.total" }
+        },
+        {
+            "step": "1",
+            "title": "Bob saves the public entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "2",
+            "title": "Alice blocks Bob",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<BOB_ID>",
+            "expect": {
+                "status": 200,
+                "message": "User blocked successfully!",
+                "json": { "data._id": "<BOB_ID>" },
+                "exists": ["data._id", "data.firstName", "data.lastName", "data.fullName", "data.email"]
+            }
+        },
+        {
+            "step": "3",
+            "title": "Bob cannot open the public journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "4",
+            "title": "Bob cannot list Alice's journals",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "5",
+            "title": "Bob cannot follow while blocked",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "6",
+            "title": "Bob cannot comment while blocked",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Blocked comment" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "7",
+            "title": "Bob's followed journal is hidden",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals",
+            "expect": {
+                "status": 200,
+                "min": { "hiddenCount": 1 },
+                "hasNo": { "data": { "_id": "<PUBLIC_JOURNAL_ID>" } }
+            }
+        },
+        {
+            "step": "8",
+            "title": "Bob's save is hidden",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks",
+            "expect": {
+                "status": 200,
+                "min": { "hiddenCount": 1 },
+                "hasNo": { "data": { "_id": "<PUBLIC_ENTRY_ID>" } }
+            }
+        },
+        {
+            "step": "9",
+            "title": "Bob's name search leaves Alice out",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username=Alice",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<ALICE_ID>" } } }
+        },
+        {
+            "step": "10",
+            "title": "Bob searches Alice by email",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/email?email=alice.api.test.<RUN>@example.com",
+            "expect": { "status": 404, "message": "User with email alice.api.test.<RUN>@example.com not found!" }
+        },
+        {
+            "step": "11",
+            "title": "Alice still sees Bob's comments",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=50",
+            "expect": { "status": 200, "has": { "data": { "_id": "<BOB_COMMENT_ID>" } } }
+        },
+        {
+            "step": "12",
+            "title": "Carol still sees Bob's comments",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=50",
+            "expect": { "status": 200, "has": { "data": { "_id": "<BOB_COMMENT_ID>" } } }
+        },
+        {
+            "step": "13",
+            "title": "Bob cannot list the chapters",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "14",
+            "title": "Bob cannot find Alice by id",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/id?id=<ALICE_ID>",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "15",
+            "title": "Bob cannot read the connection status",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/connections/status/<ALICE_ID>",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "16",
+            "title": "Bob cannot read the subscription status",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/authors/<ALICE_ID>/subscription",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "17",
+            "title": "Bob cannot unblock Alice",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/blocks/<ALICE_ID>",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "18",
+            "title": "Alice can still find Bob by id and sees that she blocked him",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/id?id=<BOB_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data._id": "<BOB_ID>", "data.connectionData.blockedByMe": true },
+                "exists": ["data.firstName", "data.lastName", "data.fullName", "data.email"],
+                "absent": ["data.about"]
+            }
+        },
+        {
+            "step": "19",
+            "title": "Alice cannot find Bob by email",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/email?email=bob.api.test.<RUN>@example.com",
+            "expect": { "status": 404, "message": "User with email bob.api.test.<RUN>@example.com not found!" }
+        },
+        {
+            "step": "20",
+            "title": "Alice can still read the connection status",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/status/<BOB_ID>",
+            "expect": { "status": 200, "json": { "data.isBlocked": true } }
+        },
+        {
+            "step": "21",
+            "title": "Alice's follower list leaves Bob out",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "user._id": "<BOB_ID>" } },
+                "json": { "pagination.total": "<FOLLOWER_TOTAL_START-1>", "followerCount": "<FOLLOWER_COUNT_START>" }
+            }
+        },
+        {
+            "step": "22",
+            "title": "Alice unblocks Bob",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<BOB_ID>",
+            "expect": { "status": 200, "message": "User un-blocked successfully!" }
+        },
+        {
+            "step": "22b",
+            "title": "Bob can open the journal again",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "22c",
+            "title": "Bob's followed journal is back in his library",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": { "status": 200, "has": { "data": { "_id": "<PUBLIC_JOURNAL_ID>" } } }
+        },
+        {
+            "step": "22d",
+            "title": "Bob's save is back in his library",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": { "status": 200, "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>" } } }
+        },
+        {
+            "step": "22e",
+            "title": "Bob is back in Alice's follower list and the count has not changed",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "user._id": "<BOB_ID>" } },
+                "json": { "pagination.total": "<FOLLOWER_TOTAL_START>", "followerCount": "<FOLLOWER_COUNT_START>" }
+            }
+        },
+        {
+            "step": "23",
+            "title": "Bob blocks Alice",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/blocks/<ALICE_ID>",
+            "expect": {
+                "status": 200,
+                "message": "User blocked successfully!",
+                "json": { "data._id": "<ALICE_ID>" },
+                "exists": ["data._id", "data.firstName", "data.lastName", "data.fullName", "data.email"]
+            }
+        },
+        {
+            "step": "24",
+            "title": "Alice can still remove Bob",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<BOB_ID>",
+            "body": { "status": "rejected" },
+            "expect": { "status": 200, "message": "Bob Reader was removed from the followers of 'Product Build Log v2'" }
+        },
+        {
+            "step": "24b",
+            "title": "The follower count went down by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.followerCount": "<FOLLOWER_COUNT_START-1>" } }
+        },
+        {
+            "step": "25",
+            "title": "Bob unblocks Alice",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/blocks/<ALICE_ID>",
+            "expect": { "status": 200, "message": "User un-blocked successfully!" }
+        },
+        {
+            "step": "25a",
+            "title": "Bob follows again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "message": "You are now following 'Product Build Log v2'" }
+        },
+        {
+            "step": "25b",
+            "title": "The follower count is back to the starting number",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.followerCount": "<FOLLOWER_COUNT_START>" } }
+        },
+        {
+            "step": "26",
+            "title": "Alice blocks Bob again",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<BOB_ID>",
+            "expect": { "status": 200, "message": "User blocked successfully!" }
+        },
+        {
+            "step": "27a",
+            "title": "Bob cannot like the entry while blocked",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27b",
+            "title": "Bob cannot save the entry while blocked",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27c",
+            "title": "Bob cannot remove his save while blocked",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27d",
+            "title": "Bob cannot read the entry while blocked",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27e",
+            "title": "Bob cannot list the entries while blocked",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27f",
+            "title": "Bob cannot list the followers while blocked",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27g",
+            "title": "Bob cannot read his own comment while blocked",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<BOB_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27h",
+            "title": "Bob cannot list the replies of his comment while blocked",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27i",
+            "title": "Bob cannot edit his own comment while blocked",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/comments/<BOB_COMMENT_ID>",
+            "body": { "text": "Edited while blocked" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "27j",
+            "title": "Bob cannot delete his own comment while blocked",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/comments/<BOB_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "28",
+            "title": "Bob can still unfollow while blocked",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 200, "message": "You unfollowed the journal" }
+        },
+        {
+            "step": "28b",
+            "title": "The follower count went down by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.followerCount": "<FOLLOWER_COUNT_START-1>" } }
+        },
+        {
+            "step": "29a",
+            "title": "Alice's name search leaves Bob out",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=Bob",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<BOB_ID>" } } }
+        },
+        {
+            "step": "29b",
+            "title": "Alice's suggestion feed leaves Bob out",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/feed?page=1&limit=50",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<BOB_ID>" } } }
+        },
+        {
+            "step": "29c",
+            "title": "Bob's suggestion feed leaves Alice out",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/connections/feed?page=1&limit=50",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<ALICE_ID>" } } }
+        },
+        {
+            "step": "30",
+            "title": "Alice unblocks Bob",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<BOB_ID>",
+            "expect": { "status": 200, "message": "User un-blocked successfully!" }
+        },
+        {
+            "step": "30a",
+            "title": "Bob follows the journal again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "message": "You are now following 'Product Build Log v2'" }
+        },
+        {
+            "step": "30b",
+            "title": "The follower count is back to the starting number",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.followerCount": "<FOLLOWER_COUNT_START>" } }
+        }
+    ]
+}

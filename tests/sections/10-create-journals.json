@@ -1,0 +1,81 @@
+{
+    "section": 10,
+    "title": "Alice creates the journals",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice creates the public journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Product Build Log", "about": "Public journal for testing", "category": "Technology", "visibility": "public", "status": "active", "progress": 10, "commentsAllowed": true, "chapters": ["Foundation", "Launch"] },
+            "expect": {
+                "status": 201,
+                "message": "Journal created successfully",
+                "json": { "data.title": "Product Build Log", "data.visibility": "public", "data.chapters.0.title": "Foundation", "data.chapters.0.order": 1, "data.chapters.1.title": "Launch", "data.chapters.1.order": 2 },
+                "length": { "data.chapters": 2 }
+            },
+            "save": { "PUBLIC_JOURNAL_ID": "data._id", "CHAPTER_1_ID": "data.chapters.0._id", "CHAPTER_2_ID": "data.chapters.1._id" }
+        },
+        {
+            "step": "2",
+            "title": "Alice creates the friends journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Friends Only Diary", "about": "Only accepted friends can read", "category": "Personal", "visibility": "friends", "commentsAllowed": true, "chapters": ["Week 1"] },
+            "expect": { "status": 201, "message": "Journal created successfully", "json": { "data.visibility": "friends" } },
+            "save": { "FRIENDS_JOURNAL_ID": "data._id" }
+        },
+        {
+            "step": "3",
+            "title": "Alice creates the selected journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Selected Readers Notes", "about": "Approved followers only", "category": "Career", "visibility": "selected", "commentsAllowed": true, "chapters": ["Part 1"] },
+            "expect": { "status": 201, "message": "Journal created successfully", "json": { "data.visibility": "selected" } },
+            "save": { "SELECTED_JOURNAL_ID": "data._id" }
+        },
+        {
+            "step": "4",
+            "title": "Alice creates the subscribed journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Subscriber Deep Dive", "about": "Paid subscribers only", "category": "Finance", "visibility": "subscribed", "commentsAllowed": true, "chapters": ["Chapter A"] },
+            "expect": { "status": 201, "message": "Journal created successfully", "json": { "data.visibility": "subscribed" } },
+            "save": { "SUBSCRIBED_JOURNAL_ID": "data._id" }
+        },
+        {
+            "step": "5",
+            "title": "Alice creates the private journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Private Drafts", "about": "Only Alice", "category": "Drafts", "visibility": "private", "chapters": ["Draft"] },
+            "expect": { "status": 201, "message": "Journal created successfully", "json": { "data.visibility": "private" } },
+            "save": { "PRIVATE_JOURNAL_ID": "data._id" }
+        },
+        {
+            "step": "6",
+            "title": "Alice creates the visibility-switch journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Visibility Switch Test", "about": "Used to change visibility", "category": "Testing", "visibility": "public", "commentsAllowed": true, "chapters": ["One"] },
+            "expect": { "status": 201, "message": "Journal created successfully", "json": { "data.visibility": "public" } },
+            "save": { "VISIBILITY_JOURNAL_ID": "data._id", "VIS_CHAPTER_ID": "data.chapters.0._id" }
+        },
+        {
+            "step": "7",
+            "title": "Alice creates the disposable journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Disposable Journal", "about": "Will be deleted", "category": "Testing", "visibility": "public", "commentsAllowed": true, "chapters": ["Temp"] },
+            "expect": { "status": 201, "message": "Journal created successfully", "json": { "data.visibility": "public" } },
+            "save": { "DISPOSABLE_JOURNAL_ID": "data._id" }
+        }
+    ]
+}

@@ -1,0 +1,198 @@
+{
+    "section": 6,
+    "title": "More connection requests",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Dave sends Bob a friend request",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/requests/<BOB_ID>/interested",
+            "expect": {
+                "status": 200,
+                "message": "Connection request sent successfully!"
+            }
+        },
+        {
+            "step": "2",
+            "title": "Bob rejects Dave",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/requests/<DAVE_ID>/rejected",
+            "note": "The request row is deleted.",
+            "expect": {
+                "status": 200,
+                "message": "Connection request rejected!"
+            }
+        },
+        {
+            "step": "3",
+            "title": "Bob cannot reject a request that is gone",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/requests/<DAVE_ID>/rejected",
+            "expect": {
+                "status": 404,
+                "message": "Connection does not exist!"
+            }
+        },
+        {
+            "step": "4",
+            "title": "Dave sends Bob another request",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/requests/<BOB_ID>/interested",
+            "expect": {
+                "status": 200,
+                "message": "Connection request sent successfully!"
+            }
+        },
+        {
+            "step": "5",
+            "title": "Dave withdraws that request",
+            "as": "Dave",
+            "method": "DELETE",
+            "path": "/api/requests/<BOB_ID>/withdraw",
+            "expect": {
+                "status": 200,
+                "message": "Connection request withdrawn!"
+            }
+        },
+        {
+            "step": "6",
+            "title": "Bob marks Dave as ignored",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/requests/<DAVE_ID>/ignored",
+            "expect": {
+                "status": 200,
+                "message": "Connection status set successfully!",
+                "json": {
+                    "data.status": "ignored"
+                }
+            }
+        },
+        {
+            "step": "7",
+            "title": "Carol sends Bob a friend request",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/requests/<BOB_ID>/interested",
+            "expect": {
+                "status": 200,
+                "message": "Connection request sent successfully!"
+            }
+        },
+        {
+            "step": "8",
+            "title": "Bob cannot ignore Carol, because a request already exists",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/requests/<CAROL_ID>/ignored",
+            "expect": {
+                "status": 409,
+                "message": "Connection already exists!"
+            }
+        },
+        {
+            "step": "9",
+            "title": "Carol withdraws the request, so Bob and Carol have no connection",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/requests/<BOB_ID>/withdraw",
+            "expect": {
+                "status": 200,
+                "message": "Connection request withdrawn!"
+            }
+        },
+        {
+            "step": "10",
+            "title": "Bob cannot send a request to himself",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/requests/<BOB_ID>/interested",
+            "expect": {
+                "status": 400,
+                "message": "Sender and receiver cannot be the same!"
+            }
+        },
+        {
+            "step": "11",
+            "title": "A request to a missing user is rejected",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/requests/<MISSING_ID>/interested",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "12",
+            "title": "Dave can send a request after Bob ignored him",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/requests/<BOB_ID>/interested",
+            "note": "The old ignored row is reused, so there is still one row for Bob and Dave.",
+            "expect": {
+                "status": 200,
+                "message": "Connection request sent successfully!",
+                "json": {
+                    "data.status": "interested",
+                    "data.sender._id": "<DAVE_ID>"
+                }
+            }
+        },
+        {
+            "step": "13",
+            "title": "Bob cannot withdraw a request he did not send",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/requests/<DAVE_ID>/withdraw",
+            "note": "Only the sender can withdraw.",
+            "expect": {
+                "status": 404,
+                "message": "Connection does not exist!"
+            }
+        },
+        {
+            "step": "14",
+            "title": "Dave cannot reject his own request",
+            "as": "Dave",
+            "method": "PATCH",
+            "path": "/api/requests/<BOB_ID>/rejected",
+            "note": "Only the receiver can reject.",
+            "expect": {
+                "status": 404,
+                "message": "Connection does not exist!"
+            }
+        },
+        {
+            "step": "15",
+            "title": "Bob rejects Dave again",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/requests/<DAVE_ID>/rejected",
+            "note": "The row is deleted.",
+            "expect": {
+                "status": 200,
+                "message": "Connection request rejected!"
+            }
+        },
+        {
+            "step": "16",
+            "title": "Bob marks Dave as ignored again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/requests/<DAVE_ID>/ignored",
+            "note": "This puts Bob and Dave back to where Step 6 left them.",
+            "expect": {
+                "status": 200,
+                "message": "Connection status set successfully!",
+                "json": {
+                    "data.status": "ignored"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,85 @@
+{
+    "section": 39,
+    "title": "Deleting a comment thread",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob writes a comment",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Thread to delete" },
+            "expect": { "status": 201, "exists": ["data._id"], "json": { "data.text": "Thread to delete" } },
+            "save": { "DELETE_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "2",
+            "title": "Carol replies",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments/<DELETE_COMMENT_ID>/replies",
+            "body": { "text": "Reply one" },
+            "expect": { "status": 201, "exists": ["data._id"], "json": { "data.text": "Reply one", "data.parentId": "<DELETE_COMMENT_ID>" } },
+            "save": { "DELETE_REPLY_ID": "data._id" }
+        },
+        {
+            "step": "3",
+            "title": "Bob replies",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments/<DELETE_COMMENT_ID>/replies",
+            "body": { "text": "Reply two" },
+            "expect": { "status": 201, "json": { "data.text": "Reply two", "data.parentId": "<DELETE_COMMENT_ID>" } }
+        },
+        {
+            "step": "3b",
+            "title": "Alice reads the journal commentCount with the whole thread in it",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "min": { "data.commentCount": 3 } },
+            "save": { "THREAD_COUNT_FULL": "data.commentCount" }
+        },
+        {
+            "step": "4",
+            "title": "Carol deletes her reply",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/comments/<DELETE_REPLY_ID>",
+            "expect": { "status": 200, "message": "Your reply was deleted", "json": { "data.deletedCount": 1 } }
+        },
+        {
+            "step": "4b",
+            "title": "The journal commentCount went down by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.commentCount": "<THREAD_COUNT_FULL-1>" } },
+            "save": { "THREAD_COUNT_AFTER_REPLY": "data.commentCount" }
+        },
+        {
+            "step": "5",
+            "title": "Bob deletes the comment and the reply that is left",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/comments/<DELETE_COMMENT_ID>",
+            "expect": { "status": 200, "message": "Your comment and its replies were deleted", "json": { "data.deletedCount": 2 } }
+        },
+        {
+            "step": "5b",
+            "title": "The journal commentCount went down by 2",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.commentCount": "<THREAD_COUNT_AFTER_REPLY-2>" } }
+        },
+        {
+            "step": "6",
+            "title": "Bob cannot delete it again",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/comments/<DELETE_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        }
+    ]
+}

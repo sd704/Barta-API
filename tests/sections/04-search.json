@@ -1,0 +1,202 @@
+{
+    "section": 4,
+    "title": "Search",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob searches for Alice by name",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username=Ali&page=1&limit=50",
+            "note": "The document uses limit=10. limit=50 keeps Alice on the page when the database holds other users whose name starts with Ali.",
+            "expect": {
+                "status": 200,
+                "message": "Search Complete",
+                "has": {
+                    "data": {
+                        "_id": "<ALICE_ID>"
+                    }
+                }
+            }
+        },
+        {
+            "step": "2",
+            "title": "A name search treats the text as plain text",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username=.*",
+            "note": "A regex .* would match everyone including Alice. As plain text it matches no name.",
+            "expect": {
+                "status": 200,
+                "type": {
+                    "data": "array"
+                },
+                "hasNo": {
+                    "data": {
+                        "_id": "<ALICE_ID>"
+                    }
+                }
+            }
+        },
+        {
+            "step": "3",
+            "title": "A name search with no text is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username",
+            "expect": {
+                "status": 400,
+                "message": "Search query 'username' required!"
+            }
+        },
+        {
+            "step": "4",
+            "title": "Bob finds Alice by email",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/email?email=alice.api.test.<RUN>@example.com",
+            "expect": {
+                "status": 200,
+                "message": "User found successfully",
+                "json": {
+                    "data._id": "<ALICE_ID>",
+                    "data.email": "alice.api.test.<RUN>@example.com"
+                }
+            }
+        },
+        {
+            "step": "5",
+            "title": "An unknown email is not found",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/email?email=nobody@example.com",
+            "expect": {
+                "status": 404,
+                "message": "User with email nobody@example.com not found!"
+            }
+        },
+        {
+            "step": "6",
+            "title": "Bob opens Alice's profile by id",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/id?id=<ALICE_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data._id": "<ALICE_ID>",
+                    "data.connectionData.blockedByMe": false
+                },
+                "type": {
+                    "data.connectionData": "object"
+                }
+            }
+        },
+        {
+            "step": "7",
+            "title": "Bob cannot search for his own id",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/id?id=<BOB_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid request"
+            }
+        },
+        {
+            "step": "8",
+            "title": "A search id that is not an id is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/id?id=<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "9",
+            "title": "An email search with no email is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/email",
+            "expect": {
+                "status": 400,
+                "message": "Search query 'email' required!"
+            }
+        },
+        {
+            "step": "10",
+            "title": "An id search with no id is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/id",
+            "expect": {
+                "status": 400,
+                "message": "Search query 'id' required!"
+            }
+        },
+        {
+            "step": "11",
+            "title": "An id search for a user who does not exist is not found",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/id?id=<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "12",
+            "title": "A name search ignores capitals",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username=ali&limit=50",
+            "note": "Alice's item holds the safe fields. The first result has no password. The exact list of keys cannot be checked on every item.",
+            "expect": {
+                "status": 200,
+                "message": "Search Complete",
+                "has": {
+                    "data": {
+                        "_id": "<ALICE_ID>",
+                        "firstName": "Alice",
+                        "lastName": "Author",
+                        "fullName": "Alice Author",
+                        "email": "alice.api.test.<RUN>@example.com"
+                    }
+                },
+                "absent": [
+                    "data.0.password"
+                ]
+            }
+        },
+        {
+            "step": "13",
+            "title": "A name search can be paged",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username=a&page=1&limit=1",
+            "expect": {
+                "status": 200,
+                "type": {
+                    "data": "array"
+                },
+                "maxLength": {
+                    "data": 1
+                }
+            }
+        },
+        {
+            "step": "14",
+            "title": "An email search needs the whole email",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/email?email=alice.api",
+            "expect": {
+                "status": 404,
+                "message": "User with email alice.api not found!"
+            }
+        }
+    ]
+}

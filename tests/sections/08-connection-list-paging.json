@@ -1,0 +1,130 @@
+{
+    "section": 8,
+    "title": "Connection lists: bad page and limit values are replaced, never refused",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Carol opens requests she has received",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/connections/received?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connection requests received", "hasNo": { "data": { "_id": "<ALICE_ID>" } } },
+            "note": "Alice is not listed, because Carol already accepted her."
+        },
+        {
+            "step": "2",
+            "title": "Alice opens requests she has sent",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/sent?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connection requests sent", "hasNo": { "data": { "_id": "<CAROL_ID>" } } },
+            "note": "Carol is not listed, because that request is already accepted."
+        },
+        {
+            "step": "3",
+            "title": "Alice opens her friends",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/accepted?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connected users", "has": { "data": { "_id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "4",
+            "title": "Bob opens the suggestion feed",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/connections/feed?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connection suggestions", "maxLength": { "data": 10 }, "hasNo": { "data": { "_id": "<BOB_ID>" } } },
+            "note": "Bob himself is excluded. Anyone with a connection row with Bob is excluded."
+        },
+        {
+            "step": "5",
+            "title": "Alice checks her status with Carol",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/status/<CAROL_ID>",
+            "expect": { "status": 200, "message": "Connection Details", "json": { "data.status": "accepted", "data.isBlocked": false } }
+        },
+        {
+            "step": "6",
+            "title": "A negative limit becomes the default",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/feed?limit=-5",
+            "expect": { "status": 200, "message": "List of connection suggestions", "maxLength": { "data": 10 }, "hasNo": { "data": { "_id": "<ALICE_ID>" } } }
+        },
+        {
+            "step": "6b",
+            "title": "A limit of 0 becomes the default",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/feed?limit=0",
+            "expect": { "status": 200, "message": "List of connection suggestions", "maxLength": { "data": 10 }, "hasNo": { "data": { "_id": "<ALICE_ID>" } } }
+        },
+        {
+            "step": "6c",
+            "title": "A fractional limit becomes the default",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/feed?limit=1.5",
+            "expect": { "status": 200, "message": "List of connection suggestions", "maxLength": { "data": 10 }, "hasNo": { "data": { "_id": "<ALICE_ID>" } } }
+        },
+        {
+            "step": "6d",
+            "title": "A limit over 50 is cut to 50",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/feed?limit=51",
+            "expect": { "status": 200, "message": "List of connection suggestions", "maxLength": { "data": 50 }, "hasNo": { "data": { "_id": "<ALICE_ID>" } } }
+        },
+        {
+            "step": "7",
+            "title": "Alice reads her status with someone she has no connection with",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/status/<DAVE_ID>",
+            "expect": { "status": 200, "message": "Connection Details", "json": { "data.status": "", "data.isBlocked": false } }
+        },
+        {
+            "step": "8",
+            "title": "A page past the end is empty",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/accepted?page=2&limit=1",
+            "expect": { "status": 200, "message": "List of connected users", "length": { "data": 0 } },
+            "note": "Carol is the only friend, so she is on page 1."
+        },
+        {
+            "step": "9",
+            "title": "A page or limit that is not a number falls back to the defaults",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/accepted?page=abc&limit=xyz",
+            "expect": { "status": 200, "message": "List of connected users", "maxLength": { "data": 10 }, "has": { "data": { "_id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "9b",
+            "title": "Page 0 becomes page 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/accepted?page=0",
+            "expect": { "status": 200, "message": "List of connected users", "maxLength": { "data": 10 }, "has": { "data": { "_id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "9c",
+            "title": "Unknown query fields are ignored",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/sent?foo=bar",
+            "expect": { "status": 200, "message": "List of connection requests sent", "maxLength": { "data": 10 }, "hasNo": { "data": { "_id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "10",
+            "title": "Alice's block list is empty after the unblock",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/blocked?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of blocked users", "length": { "data": 0 } }
+        }
+    ]
+}

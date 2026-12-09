@@ -1,0 +1,299 @@
+{
+    "section": 30,
+    "title": "Alice hides a comment, then shows it again",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Carol replies to Dave",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments/<DAVE_COMMENT_ID>/replies",
+            "body": { "text": "Reply on Dave's comment" },
+            "expect": { "status": 201, "message": "Your reply was added" },
+            "save": { "CAROL_ON_DAVE_REPLY_ID": "data._id" }
+        },
+        {
+            "step": "2",
+            "title": "Alice hides Dave's comment",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200, "message": "This comment and its replies are now hidden from readers" }
+        },
+        {
+            "step": "3",
+            "title": "Bob's list leaves Dave out",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<DAVE_COMMENT_ID>" } } }
+        },
+        {
+            "step": "4",
+            "title": "Dave cannot see his own hidden comment",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/comments/<DAVE_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "5",
+            "title": "Bob cannot see the reply under the hidden comment",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<CAROL_ON_DAVE_REPLY_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "6",
+            "title": "Bob cannot list those replies",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<DAVE_COMMENT_ID>/replies",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "7",
+            "title": "Bob cannot reply to the hidden comment",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments/<DAVE_COMMENT_ID>/replies",
+            "body": { "text": "x" },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "8",
+            "title": "Alice cannot reply to it either",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/comments/<DAVE_COMMENT_ID>/replies",
+            "body": { "text": "Author reply on hidden" },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "9",
+            "title": "Alice can still open the hidden comment",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<DAVE_COMMENT_ID>",
+            "expect": { "status": 200, "json": { "data.isHidden": true } }
+        },
+        {
+            "step": "10",
+            "title": "Alice sees that the reply is hidden by its parent",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<CAROL_ON_DAVE_REPLY_ID>",
+            "expect": { "status": 200, "json": { "data.isHidden": false, "data.hiddenByParent": true } }
+        },
+        {
+            "step": "11",
+            "title": "Alice hides the reply while the parent is hidden",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<CAROL_ON_DAVE_REPLY_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200, "message": "This reply is now hidden from readers" }
+        },
+        {
+            "step": "12",
+            "title": "Alice marks the reply visible while the parent is still hidden",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<CAROL_ON_DAVE_REPLY_ID>",
+            "body": { "isHidden": false },
+            "expect": { "status": 200, "message": "This reply is marked visible, but readers cannot see it while the original comment is hidden" }
+        },
+        {
+            "step": "13",
+            "title": "Alice hides the reply again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<CAROL_ON_DAVE_REPLY_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200, "message": "This reply is now hidden from readers" }
+        },
+        {
+            "step": "14",
+            "title": "Dave cannot edit his hidden comment",
+            "as": "Dave",
+            "method": "PATCH",
+            "path": "/api/comments/<DAVE_COMMENT_ID>",
+            "body": { "text": "Editing hidden comment" },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "15",
+            "title": "Dave cannot hide his hidden comment",
+            "as": "Dave",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+            "body": { "isHidden": false },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "16",
+            "title": "Bob cannot edit Dave's hidden comment",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/comments/<DAVE_COMMENT_ID>",
+            "body": { "text": "x" },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "17",
+            "title": "Alice shows Dave's comment again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+            "body": { "isHidden": false },
+            "expect": { "status": 200, "message": "This comment is visible to readers again" }
+        },
+        {
+            "step": "18",
+            "title": "The reply itself is still hidden",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<CAROL_ON_DAVE_REPLY_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "19",
+            "title": "Alice shows the reply again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<CAROL_ON_DAVE_REPLY_ID>",
+            "body": { "isHidden": false },
+            "expect": { "status": 200, "message": "This comment is visible to readers again" }
+        },
+        {
+            "step": "20",
+            "title": "Alice comments on her own journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Author note" },
+            "expect": { "status": 201, "message": "Your comment was added" },
+            "save": { "ALICE_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "21",
+            "title": "Alice hides her own comment",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<ALICE_COMMENT_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200, "message": "This comment and its replies are now hidden from readers" }
+        },
+        {
+            "step": "22",
+            "title": "Bob cannot see Alice's hidden comment",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<ALICE_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "23",
+            "title": "Alice can still open her own hidden comment",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<ALICE_COMMENT_ID>",
+            "expect": { "status": 200, "json": { "data.isHidden": true } }
+        },
+        {
+            "step": "24",
+            "title": "Alice can still edit her own hidden comment",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/<ALICE_COMMENT_ID>",
+            "body": { "text": "Author note (edited)" },
+            "expect": { "status": 200, "message": "Your comment was updated" }
+        },
+        {
+            "step": "25",
+            "title": "Alice deletes her own comment",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/comments/<ALICE_COMMENT_ID>",
+            "expect": { "status": 200, "message": "Your comment was deleted" }
+        },
+        {
+            "step": "26",
+            "title": "Alice hides Dave's comment again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200, "message": "This comment and its replies are now hidden from readers" }
+        },
+        {
+            "step": "27",
+            "title": "Carol cannot edit her own reply while the original comment is hidden",
+            "as": "Carol",
+            "method": "PATCH",
+            "path": "/api/comments/<CAROL_ON_DAVE_REPLY_ID>",
+            "body": { "text": "Editing under a hidden comment" },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "28",
+            "title": "Alice shows Dave's comment again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+            "body": { "isHidden": false },
+            "expect": { "status": 200, "message": "This comment is visible to readers again" }
+        },
+        {
+            "step": "29",
+            "title": "Dave writes a comment he will delete",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Comment I will delete" },
+            "expect": { "status": 201, "message": "Your comment was added" },
+            "save": { "DAVE_TEMP_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "29b",
+            "title": "Alice hides Dave's new comment",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<DAVE_TEMP_COMMENT_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200, "message": "This comment and its replies are now hidden from readers" }
+        },
+        {
+            "step": "29c",
+            "title": "Read the journal comment count before the delete",
+            "db": { "model": "Journal", "op": "find", "filter": { "_id": "<PUBLIC_JOURNAL_ID>" } },
+            "expect": { "min": { "data.commentCount": 1 } },
+            "save": { "JOURNAL_COMMENT_COUNT_BEFORE_DELETE": "data.commentCount" },
+            "note": "Needed to check that the delete in step 30 lowers commentCount by 1."
+        },
+        {
+            "step": "30",
+            "title": "Dave can still delete his own hidden comment",
+            "as": "Dave",
+            "method": "DELETE",
+            "path": "/api/comments/<DAVE_TEMP_COMMENT_ID>",
+            "expect": { "status": 200, "message": "Your comment was deleted", "json": { "data.deletedCount": 1 } }
+        },
+        {
+            "step": "30b",
+            "title": "The journal comment count went down by 1",
+            "db": { "model": "Journal", "op": "find", "filter": { "_id": "<PUBLIC_JOURNAL_ID>" } },
+            "expect": { "json": { "data.commentCount": "<JOURNAL_COMMENT_COUNT_BEFORE_DELETE-1>" } }
+        },
+        {
+            "step": "30c",
+            "title": "Alice cannot open the deleted comment",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<DAVE_TEMP_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        }
+    ]
+}

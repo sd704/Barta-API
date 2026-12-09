@@ -1,0 +1,280 @@
+{
+    "section": 12,
+    "title": "Journal lists",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice lists her journals",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?page=1&limit=12&sort=updated",
+            "expect": {
+                "status": 200,
+                "message": "Your journals",
+                "json": { "pagination.page": 1, "pagination.limit": 12 },
+                "has": {
+                    "data": [
+                        { "_id": "<PUBLIC_JOURNAL_ID>" },
+                        { "_id": "<FRIENDS_JOURNAL_ID>" },
+                        { "_id": "<SELECTED_JOURNAL_ID>" },
+                        { "_id": "<SUBSCRIBED_JOURNAL_ID>" },
+                        { "_id": "<PRIVATE_JOURNAL_ID>" },
+                        { "_id": "<VISIBILITY_JOURNAL_ID>" },
+                        { "_id": "<DISPOSABLE_JOURNAL_ID>" }
+                    ]
+                }
+            },
+            "note": "Order is pinned first, then newest lastEntryAt, then newest updatedAt."
+        },
+        {
+            "step": "2",
+            "title": "Alice lists active journals by title",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=alpha&status=active",
+            "expect": {
+                "status": 200,
+                "message": "Your journals",
+                "has": { "data": [ { "_id": "<PUBLIC_JOURNAL_ID>", "status": "active" }, { "_id": "<PRIVATE_JOURNAL_ID>", "status": "active" } ] },
+                "hasNo": { "data": { "title": "Optional fields" } },
+                "json": {
+                    "data.0.title": "Default visibility",
+                    "data.1.title": "Disposable Journal",
+                    "data.2.title": "Friends Only Diary",
+                    "data.3.title": "Private Drafts",
+                    "data.4.title": "Product Build Log",
+                    "data.5.title": "Selected Readers Notes",
+                    "data.6.title": "Subscriber Deep Dive",
+                    "data.7.title": "Visibility Switch Test"
+                }
+            },
+            "note": "Alice owns these journals only (section 10 and section 11 steps 1 and 12). Optional fields is paused."
+        },
+        {
+            "step": "3",
+            "title": "A bad sort is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=wrong",
+            "expect": { "status": 400, "message": "Invalid sort value" }
+        },
+        {
+            "step": "4",
+            "title": "A bad status is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?status=deleted",
+            "expect": { "status": 400, "message": "Invalid journal status" }
+        },
+        {
+            "step": "5",
+            "title": "Page 0 becomes page 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?page=0",
+            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+        },
+        {
+            "step": "6",
+            "title": "A limit over 50 is cut to 50",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?limit=51",
+            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+        },
+        {
+            "step": "7",
+            "title": "An unknown query is ignored",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?foo=bar",
+            "expect": { "status": 200, "message": "Your journals", "json": { "pagination.page": 1, "pagination.limit": 10 } }
+        },
+        {
+            "step": "8",
+            "title": "Bob lists Alice's journals",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals",
+            "expect": {
+                "status": 200,
+                "message": "User journals",
+                "json": { "pagination.total": 5 },
+                "has": {
+                    "data": [
+                        { "_id": "<PUBLIC_JOURNAL_ID>", "view": "full" },
+                        { "_id": "<VISIBILITY_JOURNAL_ID>", "view": "full" },
+                        { "_id": "<DISPOSABLE_JOURNAL_ID>", "view": "full" },
+                        { "_id": "<SELECTED_JOURNAL_ID>", "view": "preview" },
+                        { "_id": "<SUBSCRIBED_JOURNAL_ID>", "view": "teaser" }
+                    ]
+                },
+                "hasNo": { "data": [ { "_id": "<FRIENDS_JOURNAL_ID>" }, { "_id": "<PRIVATE_JOURNAL_ID>" } ] }
+            }
+        },
+        {
+            "step": "8b",
+            "title": "Bob lists Alice's journals by title and checks the hidden fields",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?sort=alpha",
+            "expect": {
+                "status": 200,
+                "message": "User journals",
+                "json": {
+                    "pagination.total": 5,
+                    "data.0.title": "Disposable Journal",
+                    "data.1.title": "Product Build Log",
+                    "data.2.title": "Selected Readers Notes",
+                    "data.2.view": "preview",
+                    "data.3.title": "Subscriber Deep Dive",
+                    "data.3.view": "teaser",
+                    "data.4.title": "Visibility Switch Test"
+                },
+                "exists": ["data.0.progress", "data.1.progress", "data.4.progress"],
+                "absent": [
+                    "data.0.pinned", "data.1.pinned", "data.2.pinned", "data.3.pinned", "data.4.pinned",
+                    "data.2.progress", "data.2.endedAt", "data.2.lastEntryAt", "data.2.aiSummary",
+                    "data.3.progress", "data.3.endedAt", "data.3.lastEntryAt", "data.3.aiSummary"
+                ]
+            },
+            "note": "Extra step. Same list as step 8, sorted by title so each journal has a known place. Preview and teaser journals have no progress, endedAt, lastEntryAt or aiSummary. pinned is not in the response."
+        },
+        {
+            "step": "9",
+            "title": "Carol lists Alice's journals",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals",
+            "expect": {
+                "status": 200,
+                "message": "User journals",
+                "json": { "pagination.total": 6 },
+                "has": {
+                    "data": [
+                        { "_id": "<PUBLIC_JOURNAL_ID>", "view": "full" },
+                        { "_id": "<VISIBILITY_JOURNAL_ID>", "view": "full" },
+                        { "_id": "<DISPOSABLE_JOURNAL_ID>", "view": "full" },
+                        { "_id": "<FRIENDS_JOURNAL_ID>", "view": "full" },
+                        { "_id": "<SELECTED_JOURNAL_ID>", "view": "preview" },
+                        { "_id": "<SUBSCRIBED_JOURNAL_ID>", "view": "teaser" }
+                    ]
+                },
+                "hasNo": { "data": { "_id": "<PRIVATE_JOURNAL_ID>" } }
+            }
+        },
+        {
+            "step": "9b",
+            "title": "Carol lists Alice's journals by title and checks pinned",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?sort=alpha",
+            "expect": {
+                "status": 200,
+                "message": "User journals",
+                "json": {
+                    "pagination.total": 6,
+                    "data.0.title": "Disposable Journal",
+                    "data.1.title": "Friends Only Diary",
+                    "data.2.title": "Product Build Log",
+                    "data.3.title": "Selected Readers Notes",
+                    "data.4.title": "Subscriber Deep Dive",
+                    "data.5.title": "Visibility Switch Test"
+                },
+                "absent": ["data.0.pinned", "data.1.pinned", "data.2.pinned", "data.3.pinned", "data.4.pinned", "data.5.pinned"]
+            },
+            "note": "Extra step. Same list as step 9, sorted by title. pinned is not in the response."
+        },
+        {
+            "step": "10",
+            "title": "Alice lists her journals through the user route",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals",
+            "expect": {
+                "status": 200,
+                "message": "Your journals",
+                "type": { "data.0.pinned": "boolean" },
+                "has": { "data": [ { "_id": "<PUBLIC_JOURNAL_ID>" }, { "_id": "<PRIVATE_JOURNAL_ID>" }, { "_id": "<FRIENDS_JOURNAL_ID>" } ] },
+                "json": { "pagination.total": 9 }
+            },
+            "note": "The result matches GET /api/journals. Only the author gets pinned on this route."
+        },
+        {
+            "step": "11",
+            "title": "Bob asks for a user who does not exist",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<MISSING_ID>/journals",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "12",
+            "title": "A user id that is not an id is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<BAD_ID>/journals",
+            "expect": { "status": 400, "message": "Invalid User ID" }
+        },
+        {
+            "step": "13",
+            "title": "Alice sorts her journals by creation date",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=created",
+            "expect": {
+                "status": 200,
+                "message": "Your journals",
+                "json": { "data.0.title": "Optional fields", "data.1.title": "Default visibility", "data.8.title": "Product Build Log" }
+            },
+            "note": "The newest journal is first. pinned does not change this order."
+        },
+        {
+            "step": "14",
+            "title": "Alice sorts her journals by manual order",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=manual",
+            "expect": {
+                "status": 200,
+                "message": "Your journals",
+                "json": { "data.0.title": "Product Build Log", "data.8.title": "Optional fields", "data.8.order": 5 }
+            },
+            "note": "Sorted by order, lowest first, then by creation date. Optional fields (order 5) comes after the journals with order 0."
+        },
+        {
+            "step": "15",
+            "title": "Alice filters by a status other than active",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?status=paused",
+            "expect": { "status": 200, "message": "Your journals", "length": { "data": 1 }, "json": { "data.0.title": "Optional fields", "pagination.total": 1 } }
+        },
+        {
+            "step": "16",
+            "title": "Alice reads the second page",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?page=2&limit=1",
+            "expect": { "status": 200, "message": "Your journals", "length": { "data": 1 }, "json": { "pagination": { "page": 2, "limit": 1, "total": 9, "pages": 9 } } },
+            "note": "Alice owns 9 journals: 7 from section 10, plus section 11 steps 1 and 12."
+        },
+        {
+            "step": "17",
+            "title": "Bob filters Alice's journals by status",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?status=paused",
+            "expect": { "status": 200, "message": "User journals", "length": { "data": 0 }, "json": { "pagination.total": 0 } },
+            "note": "Optional fields is private, so Bob does not see it."
+        },
+        {
+            "step": "18",
+            "title": "The user route checks the query too",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?sort=wrong",
+            "expect": { "status": 400, "message": "Invalid sort value" }
+        }
+    ]
+}

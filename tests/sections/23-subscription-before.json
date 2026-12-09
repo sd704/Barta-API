@@ -1,0 +1,42 @@
+{
+    "section": 23,
+    "title": "Subscription status, before Bob is subscribed",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Dave is not subscribed to Alice",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/authors/<ALICE_ID>/subscription",
+            "expect": {
+                "status": 200,
+                "message": "You are not subscribed to this author",
+                "json": { "data.subscribed": false, "data.amount": 0, "data.currency": "rupee" }
+            }
+        },
+        {
+            "step": "2",
+            "title": "Alice cannot check a subscription to herself",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/authors/<ALICE_ID>/subscription",
+            "expect": { "status": 400, "message": "You cannot subscribe to yourself" }
+        },
+        {
+            "step": "3",
+            "title": "A missing author is not found",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/authors/<MISSING_ID>/subscription",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "4",
+            "title": "A subscription check with an id that is not an id is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/authors/<BAD_ID>/subscription",
+            "expect": { "status": 400, "message": "Invalid User ID" }
+        }
+    ]
+}

@@ -1,0 +1,237 @@
+{
+    "section": 24,
+    "title": "Dave requests the selected journal, then Alice removes him",
+    "notes": [
+        "A journal list item cannot be checked for a missing field (no progress, endedAt, lastEntryAt, aiSummary). The single journal GET in the same step checks that the fields are absent, and the list checks the view.",
+        "Chapter checks read the first chapter (data.chapters.0). The selected journal is expected to keep its entry in its first chapter.",
+        "followerCount is not in the PATCH response, so steps 7a and 12a read it from the follower list as Alice."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Dave still has a preview",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "preview", "data.chapters.0.entries": [] },
+                "exists": ["data.chapters.0.hiddenEntryCount"],
+                "absent": ["data.progress", "data.endedAt", "data.lastEntryAt", "data.aiSummary"]
+            }
+        },
+        {
+            "step": "1a",
+            "title": "Selected Readers Notes is a preview in Alice's list for Dave",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<SELECTED_JOURNAL_ID>", "title": "Selected Readers Notes", "view": "preview" } },
+                "hasNo": { "data": [ { "title": "Friends Only Diary" }, { "title": "Private Drafts" } ] }
+            }
+        },
+        {
+            "step": "2",
+            "title": "Dave asks to follow",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/follow",
+            "expect": {
+                "status": 201,
+                "message": "Your request to follow 'Selected Readers Notes' is awaiting the author's approval",
+                "json": { "data.status": "pending" }
+            }
+        },
+        {
+            "step": "3",
+            "title": "Dave cannot ask again",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/follow",
+            "expect": {
+                "status": 409,
+                "message": "Your request to follow 'Selected Readers Notes' is already awaiting approval"
+            }
+        },
+        {
+            "step": "4",
+            "title": "Dave still cannot open the entries",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/entries",
+            "expect": { "status": 403, "message": "Entries are hidden for this journal" }
+        },
+        {
+            "step": "5",
+            "title": "Dave cannot see the follower list yet",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers",
+            "expect": {
+                "status": 200,
+                "message": "Follower profiles for 'Selected Readers Notes' are available after access is approved",
+                "json": { "data.followers": null }
+            }
+        },
+        {
+            "step": "6",
+            "title": "Alice sees the pending request",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers?status=pending",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "user._id": "<DAVE_ID>", "status": "pending" } },
+                "json": { "pendingCount": 1 },
+                "type": { "followerCount": "number" }
+            },
+            "save": { "S24_FOLLOWER_COUNT": "followerCount" }
+        },
+        {
+            "step": "7",
+            "title": "Alice approves Dave",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers/<DAVE_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 200, "message": "Dave Outsider can now follow 'Selected Readers Notes'" }
+        },
+        {
+            "step": "7a",
+            "title": "followerCount went up by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers",
+            "expect": {
+                "status": 200,
+                "json": { "followerCount": "<S24_FOLLOWER_COUNT+1>" },
+                "has": { "data": { "user._id": "<DAVE_ID>", "status": "active" } }
+            }
+        },
+        {
+            "step": "8",
+            "title": "Alice cannot approve him again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers/<DAVE_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 409, "message": "Dave Outsider is already an approved follower" }
+        },
+        {
+            "step": "9",
+            "title": "Dave now has full access",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "full" },
+                "exists": ["data.progress"],
+                "has": { "data.chapters.1.entries": { "_id": "<SELECTED_JOURNAL_ENTRY_ID>" } },
+                "hasNo": { "data.chapters.1.entries": { "_id": "<SELECTED_JOURNAL_ENTRY_ID>", "hidden": true } }
+            }
+        },
+        {
+            "step": "9a",
+            "title": "Selected Readers Notes is full in Alice's list for Dave",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<SELECTED_JOURNAL_ID>", "view": "full" } }
+            }
+        },
+        {
+            "step": "10",
+            "title": "Dave comments on the selected journal",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<SELECTED_JOURNAL_ID>", "text": "Thanks for approving me" },
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "10a",
+            "title": "Dave comments on the selected entry",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<SELECTED_JOURNAL_ENTRY_ID>", "text": "Thanks for the entry" },
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "11",
+            "title": "The selected journal is in Dave's library",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<SELECTED_JOURNAL_ID>" } }
+            }
+        },
+        {
+            "step": "12",
+            "title": "Alice removes Dave",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers/<DAVE_ID>",
+            "body": { "status": "rejected" },
+            "expect": { "status": 200, "message": "Dave Outsider was removed from the followers of 'Selected Readers Notes'" }
+        },
+        {
+            "step": "12a",
+            "title": "followerCount went down by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers",
+            "expect": {
+                "status": 200,
+                "json": { "followerCount": "<S24_FOLLOWER_COUNT>" },
+                "hasNo": { "data": { "user._id": "<DAVE_ID>" } }
+            }
+        },
+        {
+            "step": "13",
+            "title": "Dave is back to a preview",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "preview" },
+                "absent": ["data.progress"]
+            }
+        },
+        {
+            "step": "13a",
+            "title": "Selected Readers Notes is still a preview in Alice's list for Dave",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<SELECTED_JOURNAL_ID>", "view": "preview" } }
+            }
+        },
+        {
+            "step": "14",
+            "title": "Dave cannot read those comments anymore",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/comments?journalId=<SELECTED_JOURNAL_ID>",
+            "expect": { "status": 403, "message": "Comments are available after you receive access to this journal" }
+        },
+        {
+            "step": "15",
+            "title": "The selected journal leaves Dave's library",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/library/journals",
+            "expect": { "status": 200, "message": "You are not following any journals" }
+        }
+    ]
+}

@@ -1,0 +1,185 @@
+{
+    "section": 31,
+    "title": "Alice turns comments off, then back on",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice turns comments off on the public journal",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "body": { "commentsAllowed": false },
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "2",
+            "title": "Bob can still read old comments",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "message": "Existing comments are shown, and new comments are turned off", "json": { "commentsOpen": false } }
+        },
+        {
+            "step": "3",
+            "title": "Bob cannot add a journal comment",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "x" },
+            "expect": { "status": 403, "message": "Comments are turned off for 'Product Build Log v2'" }
+        },
+        {
+            "step": "4",
+            "title": "Bob cannot add an entry comment either",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<PUBLIC_ENTRY_ID>", "text": "x" },
+            "expect": { "status": 403, "message": "Comments are turned off for 'Product Build Log v2'" }
+        },
+        {
+            "step": "5",
+            "title": "Carol cannot reply",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+            "body": { "text": "x" },
+            "expect": { "status": 403, "message": "Comments are turned off for 'Product Build Log v2'" }
+        },
+        {
+            "step": "6",
+            "title": "Bob cannot edit while comments are off",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/comments/<BOB_COMMENT_ID>",
+            "body": { "text": "Edit while closed" },
+            "expect": { "status": 403, "message": "Comments are turned off for 'Product Build Log v2'" }
+        },
+        {
+            "step": "7",
+            "title": "Alice can still hide a comment",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<BOB_COMMENT_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "8",
+            "title": "Bob cannot edit the comment Alice hid, even while comments are off",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/comments/<BOB_COMMENT_ID>",
+            "body": { "text": "Edit a hidden comment" },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "9",
+            "title": "Alice shows that comment again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<BOB_COMMENT_ID>",
+            "body": { "isHidden": false },
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "10",
+            "title": "Alice turns journal comments back on",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "body": { "commentsAllowed": true },
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "11",
+            "title": "Bob writes a comment he will delete",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Delete me while comments get turned off" },
+            "expect": { "status": 201, "message": "Your comment was added" },
+            "save": { "TEMP_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "12",
+            "title": "Alice turns journal comments off again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "body": { "commentsAllowed": false },
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "13",
+            "title": "Bob can still delete while comments are off",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/comments/<TEMP_COMMENT_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "14",
+            "title": "Alice turns journal comments back on",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "body": { "commentsAllowed": true },
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "15",
+            "title": "Alice turns comments off on one entry",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "commentsAllowed": false },
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "16",
+            "title": "Bob cannot comment on that entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<PUBLIC_ENTRY_ID>", "text": "x" },
+            "expect": { "status": 403, "message": "Comments are turned off for 'First public milestone'" }
+        },
+        {
+            "step": "16b",
+            "title": "Carol cannot reply to a comment on that entry",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments/<BOB_ENTRY_COMMENT_ID>/replies",
+            "body": { "text": "x" },
+            "expect": { "status": 403, "message": "Comments are turned off for 'First public milestone'" }
+        },
+        {
+            "step": "16c",
+            "title": "Bob cannot edit his comment on that entry",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/comments/<BOB_ENTRY_COMMENT_ID>",
+            "body": { "text": "edited" },
+            "expect": { "status": 403, "message": "Comments are turned off for 'First public milestone'" }
+        },
+        {
+            "step": "17",
+            "title": "Bob can still comment on the journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Journal still open" },
+            "expect": { "status": 201, "message": "Your comment was added" }
+        },
+        {
+            "step": "18",
+            "title": "Alice turns entry comments back on",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "commentsAllowed": true },
+            "expect": { "status": 200 }
+        }
+    ]
+}

@@ -1,0 +1,502 @@
+{
+    "section": 13,
+    "title": "Alice creates the entries",
+    "steps": [
+        {
+            "step": "1-before",
+            "title": "Read the public journal counts before the first entry",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "exists": [
+                    "data.entryCount",
+                    "data.milestoneCount"
+                ]
+            },
+            "save": {
+                "PUBLIC_ENTRY_COUNT_BEFORE": "data.entryCount",
+                "PUBLIC_MILESTONE_COUNT_BEFORE": "data.milestoneCount"
+            }
+        },
+        {
+            "step": "1",
+            "title": "Alice adds the public milestone",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "milestone",
+                "title": "First public milestone",
+                "preview": "Public summary",
+                "body": "Public body text for testing.",
+                "mood": "happy",
+                "tags": [
+                    "api",
+                    "launch"
+                ],
+                "visibility": "public",
+                "commentsAllowed": true,
+                "progress": 20
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.type": "milestone",
+                    "data.title": "First public milestone",
+                    "data.visibility": "public",
+                    "data.commentsAllowed": true,
+                    "data.chapterId": "<CHAPTER_1_ID>",
+                    "data.mood": "happy",
+                    "data.tags": [
+                        "api",
+                        "launch"
+                    ]
+                },
+                "exists": [
+                    "data._id"
+                ]
+            },
+            "save": {
+                "PUBLIC_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "1-after",
+            "title": "The journal counts went up and progress is 20",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.entryCount": "<PUBLIC_ENTRY_COUNT_BEFORE+1>",
+                    "data.milestoneCount": "<PUBLIC_MILESTONE_COUNT_BEFORE+1>",
+                    "data.progress": 20
+                }
+            }
+        },
+        {
+            "step": "2",
+            "title": "Alice adds the friends-only entry",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "lesson",
+                "title": "Friends-only lesson",
+                "preview": "For friends",
+                "body": "Friends body text.",
+                "visibility": "friends",
+                "commentsAllowed": true
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "friends",
+                    "data.commentsAllowed": true,
+                    "data.type": "lesson"
+                }
+            },
+            "save": {
+                "FRIENDS_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "3",
+            "title": "A selected entry is rejected on the public journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_2_ID>",
+                "type": "decision",
+                "title": "Follower-only decision",
+                "preview": "For followers",
+                "body": "Follower body text.",
+                "visibility": "selected",
+                "commentsAllowed": true
+            },
+            "expect": {
+                "status": 400,
+                "message": "This journal only allows entry visibility: public, private, friends"
+            }
+        },
+        {
+            "step": "4",
+            "title": "Alice adds the private entry",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_2_ID>",
+                "type": "failure",
+                "title": "Private failure",
+                "preview": "Only Alice",
+                "body": "Private body text.",
+                "visibility": "private"
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "private",
+                    "data.commentsAllowed": false,
+                    "data.chapterId": "<CHAPTER_2_ID>"
+                }
+            },
+            "save": {
+                "PRIVATE_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "5",
+            "title": "Alice adds an entry to the selected journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/entries",
+            "body": {
+                "newChapter": "Notes",
+                "type": "journal",
+                "title": "Shared entry",
+                "preview": "Entry preview",
+                "body": "Entry body."
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "selected"
+                }
+            },
+            "save": {
+                "SELECTED_JOURNAL_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "6",
+            "title": "Alice adds an entry to the subscribed journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>/entries",
+            "body": {
+                "newChapter": "Notes",
+                "type": "journal",
+                "title": "Shared entry",
+                "preview": "Entry preview",
+                "body": "Entry body."
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "subscribed"
+                }
+            },
+            "save": {
+                "SUBSCRIBED_JOURNAL_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "7",
+            "title": "Alice adds a public entry to the visibility journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<VIS_CHAPTER_ID>",
+                "type": "journal",
+                "title": "Vis public",
+                "preview": "p",
+                "body": "b",
+                "visibility": "public"
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "public"
+                }
+            },
+            "save": {
+                "VIS_PUBLIC_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "8",
+            "title": "Alice adds a friends entry to the visibility journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<VIS_CHAPTER_ID>",
+                "type": "journal",
+                "title": "Vis friends",
+                "preview": "p",
+                "body": "b",
+                "visibility": "friends"
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "friends"
+                }
+            },
+            "save": {
+                "VIS_FRIENDS_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "9",
+            "title": "A selected entry is rejected on the visibility journal while it is public",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<VIS_CHAPTER_ID>",
+                "type": "journal",
+                "title": "Vis selected",
+                "preview": "p",
+                "body": "b",
+                "visibility": "selected"
+            },
+            "expect": {
+                "status": 400,
+                "message": "This journal only allows entry visibility: public, private, friends"
+            }
+        },
+        {
+            "step": "10",
+            "title": "Alice adds a private entry to the visibility journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<VIS_CHAPTER_ID>",
+                "type": "journal",
+                "title": "Vis private",
+                "preview": "p",
+                "body": "b",
+                "visibility": "private"
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "private",
+                    "data.commentsAllowed": false
+                }
+            },
+            "save": {
+                "VIS_PRIVATE_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "11",
+            "title": "Alice adds an entry by creating a new chapter",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "newChapter": "Surprise",
+                "type": "journal",
+                "title": "New chapter entry",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "exists": [
+                    "data._id",
+                    "data.chapterId"
+                ]
+            },
+            "save": {
+                "SURPRISE_CHAPTER_ID": "data.chapterId"
+            },
+            "note": "The chapter id of the new entry is the id of the new chapter Surprise."
+        },
+        {
+            "step": "11-after",
+            "title": "The Surprise chapter is added at the end",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": {
+                        "_id": "<SURPRISE_CHAPTER_ID>",
+                        "title": "Surprise"
+                    }
+                },
+                "json": {
+                    "data.2._id": "<SURPRISE_CHAPTER_ID>",
+                    "data.2.title": "Surprise"
+                }
+            }
+        },
+        {
+            "step": "12",
+            "title": "Alice adds an entry she will delete",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "Disposable entry",
+                "preview": "x",
+                "visibility": "public"
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "public"
+                }
+            },
+            "save": {
+                "DISPOSABLE_ENTRY_ID": "data._id"
+            }
+        },
+        {
+            "step": "13",
+            "title": "Alice adds an entry that uses every field",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/entries",
+            "body": {
+                "newChapter": "Extras",
+                "type": "lesson",
+                "title": "All fields",
+                "preview": "Short preview",
+                "body": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+                "mood": "calm",
+                "tags": [
+                    "Alpha",
+                    "beta"
+                ],
+                "cover": "data:image/png;base64,iVBORw0KGgo=",
+                "visibility": "private",
+                "progress": 100
+            },
+            "expect": {
+                "status": 201,
+                "message": "Entry created successfully",
+                "json": {
+                    "data.visibility": "private",
+                    "data.commentsAllowed": false,
+                    "data.readingTime": 3,
+                    "data.mood": "calm",
+                    "data.tags": [
+                        "Alpha",
+                        "beta"
+                    ],
+                    "data.cover": "data:image/png;base64,iVBORw0KGgo=",
+                    "data.title": "All fields",
+                    "data.type": "lesson"
+                },
+                "exists": [
+                    "data._id",
+                    "data.chapterId"
+                ]
+            },
+            "save": {
+                "ALL_FIELDS_ENTRY_ID": "data._id",
+                "EXTRAS_CHAPTER_ID": "data.chapterId"
+            },
+            "note": "The body is 401 words, so readingTime is 3 at 200 words a minute."
+        },
+        {
+            "step": "13-after",
+            "title": "The journal has the Extras chapter, progress 100 and endedAt set",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.progress": 100
+                },
+                "exists": [
+                    "data.endedAt"
+                ],
+                "has": {
+                    "data.chapters": {
+                        "_id": "<EXTRAS_CHAPTER_ID>",
+                        "title": "Extras"
+                    }
+                }
+            }
+        },
+        {
+            "step": "14",
+            "title": "chapterId wins over newChapter, and a lower progress clears endedAt",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<EXTRAS_CHAPTER_ID>",
+                "newChapter": "Ignored",
+                "type": "journal",
+                "title": "Second",
+                "preview": "p",
+                "progress": 40
+            },
+            "expect": {
+                "status": 201,
+                "json": {
+                    "data.chapterId": "<EXTRAS_CHAPTER_ID>"
+                }
+            }
+        },
+        {
+            "step": "14a",
+            "title": "There is no chapter named Ignored",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/chapters",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": {
+                        "_id": "<EXTRAS_CHAPTER_ID>",
+                        "title": "Extras"
+                    }
+                },
+                "hasNo": {
+                    "data": {
+                        "title": "Ignored"
+                    }
+                }
+            }
+        },
+        {
+            "step": "14b",
+            "title": "The journal has progress 40 and no endedAt",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.progress": 40
+                },
+                "absent": [
+                    "data.endedAt"
+                ]
+            }
+        }
+    ],
+    "notes": [
+        "Steps 1-before, 1-after, 11-after, 13-after, 14a and 14b read the journal after the create step to check the counters, progress, endedAt and chapters that the document names in its Expected text.",
+        "The body of step 13 is the word 'word' written 401 times, which gives readingTime 3."
+    ]
+}

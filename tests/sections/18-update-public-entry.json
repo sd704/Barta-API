@@ -1,0 +1,247 @@
+{
+    "section": 18,
+    "title": "Alice updates the public entry, then puts it back",
+    "notes": [
+        "Steps 0, 1b and 2b are extra reads of the journal. They check the milestoneCount change that the document states for steps 1 and 2."
+    ],
+    "steps": [
+        {
+            "step": "0",
+            "title": "Alice reads the milestone count before the update",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "type": { "data.milestoneCount": "number" } },
+            "save": { "MILESTONE_COUNT_BEFORE": "data.milestoneCount" }
+        },
+        {
+            "step": "1",
+            "title": "Alice changes the milestone into a lesson",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "type": "lesson", "title": "Milestone became lesson" },
+            "expect": { "status": 200, "message": "Entry updated successfully", "json": { "data.type": "lesson", "data.title": "Milestone became lesson" } }
+        },
+        {
+            "step": "1b",
+            "title": "milestoneCount went down by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.milestoneCount": "<MILESTONE_COUNT_BEFORE-1>" } }
+        },
+        {
+            "step": "2",
+            "title": "Alice changes it back to a milestone",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "type": "milestone" },
+            "expect": { "status": 200, "message": "Entry updated successfully", "json": { "data.type": "milestone" } }
+        },
+        {
+            "step": "2b",
+            "title": "milestoneCount went up by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.milestoneCount": "<MILESTONE_COUNT_BEFORE>" } }
+        },
+        {
+            "step": "3",
+            "title": "Alice moves the entry to chapter 2",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "chapterId": "<CHAPTER_2_ID>" },
+            "expect": { "status": 200, "message": "Entry updated successfully", "json": { "data.chapterId": "<CHAPTER_2_ID>" } }
+        },
+        {
+            "step": "4",
+            "title": "Alice moves the entry back to chapter 1 and restores the title",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "chapterId": "<CHAPTER_1_ID>", "title": "First public milestone" },
+            "expect": { "status": 200, "message": "Entry updated successfully", "json": { "data.chapterId": "<CHAPTER_1_ID>", "data.title": "First public milestone" } }
+        },
+        {
+            "step": "5",
+            "title": "Progress on an entry update is ignored",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "progress": 50 },
+            "expect": { "status": 400, "message": "No valid fields supplied" }
+        },
+        {
+            "step": "6",
+            "title": "An empty entry update is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": {},
+            "expect": { "status": 400, "message": "No valid fields supplied" }
+        },
+        {
+            "step": "7",
+            "title": "Bob cannot edit the entry",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "title": "x" },
+            "expect": { "status": 403, "message": "Only the journal author can perform this action" }
+        },
+        {
+            "step": "8a",
+            "title": "A blank title is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "title": "   " },
+            "expect": { "status": 400, "message": "title is required" }
+        },
+        {
+            "step": "8b",
+            "title": "A preview over 280 characters is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "preview": "{{repeat:a:281}}" },
+            "expect": { "status": 400, "message": "preview cannot exceed 280 characters" }
+        },
+        {
+            "step": "8c",
+            "title": "An unknown entry type is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "type": "poem" },
+            "expect": { "status": 400, "message": "Invalid entry type" }
+        },
+        {
+            "step": "8d",
+            "title": "An unknown visibility is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "visibility": "secret" },
+            "expect": { "status": 400, "message": "Invalid visibility" }
+        },
+        {
+            "step": "8e",
+            "title": "Duplicate tags are rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "tags": ["a", "A"] },
+            "expect": { "status": 400, "message": "Duplicate tags are not allowed" }
+        },
+        {
+            "step": "8f",
+            "title": "A chapter id that is not an id is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "chapterId": "<BAD_ID>" },
+            "expect": { "status": 400, "message": "Invalid chapterId" }
+        },
+        {
+            "step": "8g",
+            "title": "A chapter of another journal is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "chapterId": "<MISSING_ID>" },
+            "expect": { "status": 400, "message": "Selected chapter does not belong to this journal" }
+        },
+        {
+            "step": "8h",
+            "title": "A journalId in the body is ignored",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>" },
+            "expect": { "status": 400, "message": "No valid fields supplied" }
+        },
+        {
+            "step": "8i",
+            "title": "A body that is not an object is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "body": [],
+            "expect": { "status": 400, "message": "Request body must be an object" }
+        },
+        {
+            "step": "9a",
+            "title": "Comments cannot be turned on for a private entry",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<ALL_FIELDS_ENTRY_ID>",
+            "body": { "commentsAllowed": true },
+            "expect": { "status": 400, "message": "Comments are not allowed when visibility is private" }
+        },
+        {
+            "step": "9b",
+            "title": "A private journal does not allow a public entry",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<ALL_FIELDS_ENTRY_ID>",
+            "body": { "visibility": "public" },
+            "expect": { "status": 400, "message": "This journal only allows entry visibility: private" }
+        },
+        {
+            "step": "9c",
+            "title": "A new chapter is added at the end and the entry moves into it",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<ALL_FIELDS_ENTRY_ID>",
+            "body": { "newChapter": "Moved" },
+            "expect": { "status": 200, "message": "Entry updated successfully", "exists": ["data.chapterId"] }
+        },
+        {
+            "step": "10",
+            "title": "Bob cannot read an entry of a private journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<ALL_FIELDS_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "11a",
+            "title": "Update with an id that is not an id",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<BAD_ID>",
+            "body": { "title": "x" },
+            "expect": { "status": 400, "message": "Invalid Entry ID" }
+        },
+        {
+            "step": "11b",
+            "title": "Update of an entry that does not exist",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<MISSING_ID>",
+            "body": { "title": "x" },
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "11c",
+            "title": "Delete with an id that is not an id",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<BAD_ID>",
+            "expect": { "status": 400, "message": "Invalid Entry ID" }
+        },
+        {
+            "step": "11d",
+            "title": "Delete of an entry that does not exist",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<MISSING_ID>",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        }
+    ]
+}

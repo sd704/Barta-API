@@ -1,0 +1,472 @@
+{
+  "section": 43,
+  "title": "Blocking a friend, and blocking someone with a pending request",
+  "steps": [
+    {
+      "step": "1",
+      "title": "Carol reads her chat list before the block",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/chats",
+      "expect": {
+        "status": 200,
+        "message": "Existing Chats",
+        "has": {
+          "data": {
+            "user._id": "<ALICE_ID>",
+            "user.isUnknown": false,
+            "connectionData.status": "accepted",
+            "connectionData.blockedByMe": false
+          }
+        }
+      },
+      "note": "The full card also has fullName, firstName, pfp and email, lastMessage and unreadCount. Their values are not fixed, so only the fields above are compared."
+    },
+    {
+      "step": "2",
+      "title": "Alice blocks Carol",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/blocks/<CAROL_ID>",
+      "expect": {
+        "status": 200,
+        "message": "User blocked successfully!",
+        "json": {
+          "data._id": "<CAROL_ID>"
+        },
+        "exists": [
+          "data.firstName",
+          "data.lastName",
+          "data.fullName",
+          "data.email"
+        ]
+      },
+      "note": "data is { _id, firstName, lastName, fullName, pfp, email }. pfp can be null, so it is not required."
+    },
+    {
+      "step": "3",
+      "title": "Alice's chat list shows Carol as a reduced card",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/chats",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "user._id": "<CAROL_ID>",
+            "user.isUnknown": false,
+            "connectionData.status": "accepted",
+            "connectionData.blockedByMe": true
+          }
+        }
+      }
+    },
+    {
+      "step": "4",
+      "title": "Carol's chat list shows Alice as unknown",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/chats",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "user": {
+              "_id": "<ALICE_ID>",
+              "isUnknown": true
+            },
+            "connectionData": {
+              "status": null,
+              "senderId": null,
+              "blockedByMe": false
+            }
+          }
+        }
+      },
+      "note": "user is exactly { _id, isUnknown:true }. lastMessage and unreadCount stay on the row."
+    },
+    {
+      "step": "5a",
+      "title": "Alice can still read the chat history",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/chats/<CAROL_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Messages",
+        "minLength": {
+          "data.messages": 2
+        },
+        "has": {
+          "data.messages": [
+            {
+              "text": "Hello Carol"
+            },
+            {
+              "text": "Back again"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "5b",
+      "title": "Carol can still read the chat history",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/chats/<ALICE_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Messages",
+        "minLength": {
+          "data.messages": 2
+        },
+        "has": {
+          "data.messages": [
+            {
+              "text": "Hello Carol"
+            },
+            {
+              "text": "Back again"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "6a",
+      "title": "Alice's friend list leaves Carol out",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/accepted?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<CAROL_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "6b",
+      "title": "Carol's friend list leaves Alice out",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/connections/accepted?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<ALICE_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "7a",
+      "title": "Alice's status shows the block",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/status/<CAROL_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Connection Details",
+        "json": {
+          "data.status": "accepted",
+          "data.isBlocked": true
+        }
+      },
+      "note": "The friendship is still there."
+    },
+    {
+      "step": "7b",
+      "title": "Carol's status for Alice is not found",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/connections/status/<ALICE_ID>",
+      "expect": {
+        "status": 404,
+        "message": "User not found!"
+      }
+    },
+    {
+      "step": "8a",
+      "title": "Alice cannot remove the friendship while she blocks Carol",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/requests/<CAROL_ID>/remove",
+      "expect": {
+        "status": 403,
+        "message": "Un-block user to send any request!"
+      }
+    },
+    {
+      "step": "8b",
+      "title": "Carol cannot remove the friendship either",
+      "as": "Carol",
+      "method": "DELETE",
+      "path": "/api/requests/<ALICE_ID>/remove",
+      "expect": {
+        "status": 404,
+        "message": "User not found!"
+      }
+    },
+    {
+      "step": "9a",
+      "title": "Carol cannot open Alice's friends journal",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "9b",
+      "title": "Carol cannot open Alice's friends entry",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/entries/<FRIENDS_ENTRY_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "9c",
+      "title": "Carol cannot list Alice's journals",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/users/<ALICE_ID>/journals",
+      "expect": {
+        "status": 404,
+        "message": "User not found!"
+      }
+    },
+    {
+      "step": "10",
+      "title": "Alice unblocks Carol",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/blocks/<CAROL_ID>",
+      "expect": {
+        "status": 200,
+        "message": "User un-blocked successfully!"
+      }
+    },
+    {
+      "step": "11a",
+      "title": "Carol's chat list shows Alice as the full card again",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/chats",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "user._id": "<ALICE_ID>",
+            "user.isUnknown": false,
+            "connectionData.status": "accepted",
+            "connectionData.blockedByMe": false
+          }
+        }
+      }
+    },
+    {
+      "step": "11b",
+      "title": "Carol opens the friends journal again",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.view": "full"
+        }
+      }
+    },
+    {
+      "step": "11c",
+      "title": "Carol's friend list has Alice again",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/connections/accepted?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "_id": "<ALICE_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "11d",
+      "title": "Alice's status shows no block",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/status/<CAROL_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Connection Details",
+        "json": {
+          "data.status": "accepted",
+          "data.isBlocked": false
+        }
+      }
+    },
+    {
+      "step": "12",
+      "title": "Dave sends Alice a friend request",
+      "as": "Dave",
+      "method": "POST",
+      "path": "/api/requests/<ALICE_ID>/interested",
+      "expect": {
+        "status": 200,
+        "message": "Connection request sent successfully!"
+      },
+      "note": "Dave and Alice had no connection before."
+    },
+    {
+      "step": "13",
+      "title": "Alice sees the request",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/received?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "message": "List of connection requests received",
+        "has": {
+          "data": {
+            "_id": "<DAVE_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "14",
+      "title": "Alice blocks Dave",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/blocks/<DAVE_ID>",
+      "expect": {
+        "status": 200,
+        "message": "User blocked successfully!"
+      }
+    },
+    {
+      "step": "15a",
+      "title": "Alice's received list leaves Dave out",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/received?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<DAVE_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "15b",
+      "title": "Dave's sent list leaves Alice out",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/connections/sent?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<ALICE_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "15c",
+      "title": "Alice's blocked list has Dave",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/blocked?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "message": "List of blocked users",
+        "has": {
+          "data": {
+            "_id": "<DAVE_ID>"
+          }
+        }
+      },
+      "note": "Each card is { _id, firstName, lastName, fullName, pfp, email }."
+    },
+    {
+      "step": "15d",
+      "title": "Alice cannot accept Dave's request while she blocks him",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/requests/<DAVE_ID>/accepted",
+      "expect": {
+        "status": 403,
+        "message": "Un-block user to send any request!"
+      }
+    },
+    {
+      "step": "16a",
+      "title": "Alice unblocks Dave",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/blocks/<DAVE_ID>",
+      "expect": {
+        "status": 200,
+        "message": "User un-blocked successfully!"
+      }
+    },
+    {
+      "step": "16b",
+      "title": "Dave's request is back in Alice's received list",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/received?page=1&limit=10",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "_id": "<DAVE_ID>"
+          }
+        }
+      },
+      "note": "The block did not delete the request."
+    },
+    {
+      "step": "17a",
+      "title": "Alice rejects Dave",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/requests/<DAVE_ID>/rejected",
+      "expect": {
+        "status": 200,
+        "message": "Connection request rejected!"
+      }
+    },
+    {
+      "step": "17b",
+      "title": "Alice and Dave have no connection again",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/connections/status/<DAVE_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Connection Details",
+        "json": {
+          "data.status": "",
+          "data.isBlocked": false
+        }
+      },
+      "note": "The row is deleted."
+    }
+  ]
+}

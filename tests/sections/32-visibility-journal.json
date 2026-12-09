@@ -1,0 +1,375 @@
+{
+    "section": 32,
+    "title": "Changing the visibility journal rewrites its entries",
+    "notes": [
+        "Step 3: Bob receives follow_removed. That notice is written in the background after the response and the notification list drops rows the reader cannot see, so it is not checked here. Section 44 and the notification sections check follow_removed.",
+        "Steps 1b, 6 and 7 read Bob's library with limit=50 so the checks do not depend on how many other follows and saves Bob has."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob follows the visibility journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/follow",
+            "expect": {
+                "status": 201,
+                "json": { "data.status": "active", "data.journalId": "<VISIBILITY_JOURNAL_ID>" }
+            }
+        },
+        {
+            "step": "1b",
+            "title": "Bob's library lists the journal and the hidden count is noted",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<VISIBILITY_JOURNAL_ID>" } },
+                "type": { "hiddenCount": "number" }
+            },
+            "save": { "S32_LIB_HIDDEN_BEFORE": "hiddenCount" },
+            "note": "Not in the document. Saves hiddenCount so step 6 can show that the removed follow is not counted as hidden."
+        },
+        {
+            "step": "2",
+            "title": "Bob saves the public entry on it",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<VIS_PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "3",
+            "title": "Alice changes the journal to friends",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "body": { "visibility": "friends" },
+            "expect": {
+                "status": 200,
+                "message": "Journal updated successfully",
+                "json": { "data.visibility": "friends" }
+            },
+            "note": "Bob is not Alice's friend, so his follow is removed."
+        },
+        {
+            "step": "4",
+            "title": "Alice checks the rewritten entries",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "_id": "<VIS_PUBLIC_ENTRY_ID>", "visibility": "friends" },
+                        { "_id": "<VIS_FRIENDS_ENTRY_ID>", "visibility": "friends" },
+                        { "_id": "<VIS_PRIVATE_ENTRY_ID>", "visibility": "private" }
+                    ]
+                },
+                "hasNo": { "data": { "visibility": "public" } }
+            }
+        },
+        {
+            "step": "5",
+            "title": "Bob can no longer open the journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "6",
+            "title": "Bob's library no longer lists the journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "_id": "<VISIBILITY_JOURNAL_ID>" } },
+                "json": { "hiddenCount": "<S32_LIB_HIDDEN_BEFORE>" }
+            },
+            "note": "Step 3 removed Bob's follow, so the journal is not in data and not in hiddenCount. hiddenCount is the same as before step 3."
+        },
+        {
+            "step": "7",
+            "title": "Bob's library hides the save",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "_id": "<VIS_PUBLIC_ENTRY_ID>" } },
+                "min": { "hiddenCount": 1 }
+            }
+        },
+        {
+            "step": "8",
+            "title": "Carol can still read it",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.view": "full" } }
+        },
+        {
+            "step": "9",
+            "title": "Alice makes the journal private",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "body": { "visibility": "private" },
+            "expect": {
+                "status": 200,
+                "json": { "data.visibility": "private", "data.commentsAllowed": false }
+            }
+        },
+        {
+            "step": "10",
+            "title": "Every entry is now private",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "_id": "<VIS_PUBLIC_ENTRY_ID>", "visibility": "private", "commentsAllowed": false },
+                        { "_id": "<VIS_FRIENDS_ENTRY_ID>", "visibility": "private", "commentsAllowed": false },
+                        { "_id": "<VIS_PRIVATE_ENTRY_ID>", "visibility": "private", "commentsAllowed": false }
+                    ]
+                },
+                "hasNo": { "data": [ { "visibility": "public" }, { "visibility": "friends" }, { "commentsAllowed": true } ] }
+            }
+        },
+        {
+            "step": "11",
+            "title": "Carol can no longer open it",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "12",
+            "title": "Alice cannot turn comments on",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "body": { "commentsAllowed": true },
+            "expect": { "status": 400, "message": "Comments are not allowed when visibility is private" }
+        },
+        {
+            "step": "13",
+            "title": "Bob has nothing left to unfollow",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "You are not following this journal" },
+            "note": "Step 3 already removed Bob's follow."
+        },
+        {
+            "step": "14",
+            "title": "Alice makes the journal public again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "body": { "visibility": "public", "commentsAllowed": true },
+            "expect": {
+                "status": 200,
+                "json": { "data.visibility": "public", "data.commentsAllowed": true }
+            }
+        },
+        {
+            "step": "15",
+            "title": "The entries stay private",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "_id": "<VIS_PUBLIC_ENTRY_ID>", "visibility": "private", "commentsAllowed": false },
+                        { "_id": "<VIS_FRIENDS_ENTRY_ID>", "visibility": "private", "commentsAllowed": false },
+                        { "_id": "<VIS_PRIVATE_ENTRY_ID>", "visibility": "private", "commentsAllowed": false }
+                    ]
+                },
+                "hasNo": { "data": [ { "visibility": "public" }, { "visibility": "friends" }, { "commentsAllowed": true } ] }
+            }
+        },
+        {
+            "step": "16",
+            "title": "Bob can open the journal, and every entry is hidden",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "full" },
+                "has": {
+                    "data.chapters": {
+                        "_id": "<VIS_CHAPTER_ID>",
+                        "entries.0.hidden": true,
+                        "entries.1.hidden": true,
+                        "entries.2.hidden": true
+                    }
+                }
+            },
+            "note": "The three entries show as { _id, hidden:true }."
+        },
+        {
+            "step": "17",
+            "title": "Alice adds a public entry to the visibility journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "body": { "chapterId": "<VIS_CHAPTER_ID>", "type": "journal", "title": "Vis switch", "preview": "p", "body": "b" },
+            "expect": {
+                "status": 201,
+                "json": { "data.visibility": "public" }
+            },
+            "save": { "VIS_SWITCH_ENTRY_ID": "data._id" },
+            "note": "The journal is public, and the three older entries are private."
+        },
+        {
+            "step": "18",
+            "title": "Alice makes the journal selected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "body": { "visibility": "selected" },
+            "expect": { "status": 200, "json": { "data.visibility": "selected" } }
+        },
+        {
+            "step": "18b",
+            "title": "Alice reads the entries: Vis switch is selected, the private ones stay private",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "_id": "<VIS_SWITCH_ENTRY_ID>", "visibility": "selected" },
+                        { "_id": "<VIS_PUBLIC_ENTRY_ID>", "visibility": "private" },
+                        { "_id": "<VIS_FRIENDS_ENTRY_ID>", "visibility": "private" },
+                        { "_id": "<VIS_PRIVATE_ENTRY_ID>", "visibility": "private" }
+                    ]
+                }
+            }
+        },
+        {
+            "step": "19",
+            "title": "Bob gets a preview, and every entry is counted as hidden",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "preview" },
+                "has": { "data.chapters": { "_id": "<VIS_CHAPTER_ID>", "entries": [], "hiddenEntryCount": 4 } }
+            },
+            "note": "Step 3 removed Bob's follow, so he is not an approved follower."
+        },
+        {
+            "step": "20",
+            "title": "Alice makes the journal subscribed",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "body": { "visibility": "subscribed" },
+            "expect": { "status": 200, "json": { "data.visibility": "subscribed" } }
+        },
+        {
+            "step": "20b",
+            "title": "Alice reads the entries: Vis switch is subscribed, the private ones stay private",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "_id": "<VIS_SWITCH_ENTRY_ID>", "visibility": "subscribed" },
+                        { "_id": "<VIS_PUBLIC_ENTRY_ID>", "visibility": "private" },
+                        { "_id": "<VIS_FRIENDS_ENTRY_ID>", "visibility": "private" },
+                        { "_id": "<VIS_PRIVATE_ENTRY_ID>", "visibility": "private" }
+                    ]
+                }
+            }
+        },
+        {
+            "step": "21",
+            "title": "Bob gets a teaser with the one title that is not private",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "teaser" },
+                "has": {
+                    "data.chapters": {
+                        "_id": "<VIS_CHAPTER_ID>",
+                        "entries": [ { "_id": "<VIS_SWITCH_ENTRY_ID>", "title": "Vis switch", "hidden": false } ],
+                        "hiddenEntryCount": 3
+                    }
+                }
+            },
+            "note": "Private entries are never listed."
+        },
+        {
+            "step": "22",
+            "title": "Alice makes the journal public again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "body": { "visibility": "public" },
+            "expect": { "status": 200, "json": { "data.visibility": "public" } }
+        },
+        {
+            "step": "22b",
+            "title": "Alice reads the entries: Vis switch is public, the private ones stay private",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "_id": "<VIS_SWITCH_ENTRY_ID>", "visibility": "public" },
+                        { "_id": "<VIS_PUBLIC_ENTRY_ID>", "visibility": "private" },
+                        { "_id": "<VIS_FRIENDS_ENTRY_ID>", "visibility": "private" },
+                        { "_id": "<VIS_PRIVATE_ENTRY_ID>", "visibility": "private" }
+                    ]
+                }
+            },
+            "note": "A public journal does not allow subscribed entries, so Vis switch becomes public."
+        },
+        {
+            "step": "23",
+            "title": "Bob reads the public entry again",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "full" },
+                "has": {
+                    "data.chapters": {
+                        "_id": "<VIS_CHAPTER_ID>",
+                        "entries.0._id": "<VIS_PUBLIC_ENTRY_ID>",
+                        "entries.0.hidden": true,
+                        "entries.1._id": "<VIS_FRIENDS_ENTRY_ID>",
+                        "entries.1.hidden": true,
+                        "entries.2._id": "<VIS_PRIVATE_ENTRY_ID>",
+                        "entries.2.hidden": true,
+                        "entries.3._id": "<VIS_SWITCH_ENTRY_ID>",
+                        "entries.3.title": "Vis switch"
+                    }
+                }
+            },
+            "note": "Vis switch is readable. The private entries show as { _id, hidden:true }. Chapter entries are sorted by creation time, oldest first."
+        }
+    ]
+}

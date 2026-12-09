@@ -1,0 +1,281 @@
+{
+    "section": 7,
+    "title": "Alice blocks Dave, then unblocks him",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice blocks Dave",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<DAVE_ID>",
+            "expect": {
+                "status": 200,
+                "message": "User blocked successfully!",
+                "json": {
+                    "data._id": "<DAVE_ID>"
+                },
+                "exists": [
+                    "data.firstName",
+                    "data.lastName",
+                    "data.fullName",
+                    "data.email"
+                ],
+                "absent": [
+                    "data.password"
+                ]
+            }
+        },
+        {
+            "step": "2",
+            "title": "Alice cannot block Dave again",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<DAVE_ID>",
+            "expect": {
+                "status": 403,
+                "message": "Un-block user to send any request!"
+            }
+        },
+        {
+            "step": "3",
+            "title": "Dave cannot see Alice while he is blocked",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/blocks/<ALICE_ID>",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "4",
+            "title": "Dave cannot send Alice a friend request while blocked",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/requests/<ALICE_ID>/interested",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "5",
+            "title": "Alice cannot block herself",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<ALICE_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Sender and receiver cannot be the same!"
+            }
+        },
+        {
+            "step": "6",
+            "title": "A user who does not exist cannot be blocked",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "7",
+            "title": "A user id that is not an id cannot be blocked",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "8",
+            "title": "Alice sees Dave in her block list",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/blocked?page=1&limit=10",
+            "note": "Each item has only _id, firstName, lastName, fullName, pfp and email.",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": {
+                        "_id": "<DAVE_ID>"
+                    }
+                },
+                "absent": [
+                    "data.0.password"
+                ]
+            }
+        },
+        {
+            "step": "9",
+            "title": "Alice unblocks Dave",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<DAVE_ID>",
+            "expect": {
+                "status": 200,
+                "message": "User un-blocked successfully!"
+            }
+        },
+        {
+            "step": "10",
+            "title": "Alice cannot unblock Dave again",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<DAVE_ID>",
+            "expect": {
+                "status": 404,
+                "message": "User not in blocklist!"
+            }
+        },
+        {
+            "step": "11",
+            "title": "Alice blocks Dave again",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<DAVE_ID>",
+            "expect": {
+                "status": 200,
+                "message": "User blocked successfully!"
+            }
+        },
+        {
+            "step": "12",
+            "title": "Alice cannot send a friend request to someone she blocked",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<DAVE_ID>/interested",
+            "expect": {
+                "status": 403,
+                "message": "Un-block user to send any request!"
+            }
+        },
+        {
+            "step": "13a",
+            "title": "Alice: POST /ignored while Dave is blocked",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<DAVE_ID>/ignored",
+            "expect": {
+                "status": 403,
+                "message": "Un-block user to send any request!"
+            }
+        },
+        {
+            "step": "13b",
+            "title": "Alice: PATCH /accepted while Dave is blocked",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/requests/<DAVE_ID>/accepted",
+            "expect": {
+                "status": 403,
+                "message": "Un-block user to send any request!"
+            }
+        },
+        {
+            "step": "13c",
+            "title": "Alice: PATCH /rejected while Dave is blocked",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/requests/<DAVE_ID>/rejected",
+            "expect": {
+                "status": 403,
+                "message": "Un-block user to send any request!"
+            }
+        },
+        {
+            "step": "13d",
+            "title": "Alice: DELETE /withdraw while Dave is blocked",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/requests/<DAVE_ID>/withdraw",
+            "expect": {
+                "status": 403,
+                "message": "Un-block user to send any request!"
+            }
+        },
+        {
+            "step": "13e",
+            "title": "Alice: DELETE /remove while Dave is blocked",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/requests/<DAVE_ID>/remove",
+            "expect": {
+                "status": 403,
+                "message": "Un-block user to send any request!"
+            }
+        },
+        {
+            "step": "13f",
+            "title": "Dave: POST /ignored while Alice blocked him",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/requests/<ALICE_ID>/ignored",
+            "note": "Dave cannot tell that Alice blocked him.",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "13g",
+            "title": "Dave: PATCH /accepted while Alice blocked him",
+            "as": "Dave",
+            "method": "PATCH",
+            "path": "/api/requests/<ALICE_ID>/accepted",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "13h",
+            "title": "Dave: PATCH /rejected while Alice blocked him",
+            "as": "Dave",
+            "method": "PATCH",
+            "path": "/api/requests/<ALICE_ID>/rejected",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "13i",
+            "title": "Dave: DELETE /withdraw while Alice blocked him",
+            "as": "Dave",
+            "method": "DELETE",
+            "path": "/api/requests/<ALICE_ID>/withdraw",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "13j",
+            "title": "Dave: DELETE /remove while Alice blocked him",
+            "as": "Dave",
+            "method": "DELETE",
+            "path": "/api/requests/<ALICE_ID>/remove",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "14",
+            "title": "Alice unblocks Dave again",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<DAVE_ID>",
+            "note": "Later sections need Dave unblocked.",
+            "expect": {
+                "status": 200,
+                "message": "User un-blocked successfully!"
+            }
+        }
+    ]
+}

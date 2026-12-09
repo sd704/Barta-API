@@ -1,0 +1,534 @@
+{
+    "section": 41,
+    "title": "Deleting an account removes its data",
+    "steps": [
+        {
+            "step": "1a",
+            "title": "Create Zoe",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Zoe", "lastName": "Leaver", "email": "zoe.leaver.api.test.<RUN>@example.com", "password": "ZoeLeaver1!" },
+            "expect": { "status": 201 },
+            "save": { "ZOE_ID": "data._id" }
+        },
+        {
+            "step": "1b",
+            "title": "Create Yan",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Yan", "lastName": "Stayer", "email": "yan.stayer.api.test.<RUN>@example.com", "password": "YanStayer1!" },
+            "expect": { "status": 201 },
+            "save": { "YAN_ID": "data._id" }
+        },
+        {
+            "step": "1c",
+            "title": "Log in as Zoe",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "zoe.leaver.api.test.<RUN>@example.com", "password": "ZoeLeaver1!" },
+            "expect": { "status": 200 },
+            "storeCookieAs": "Zoe",
+            "saveToken": "ZOE_TOKEN",
+            "note": "The token is kept for Step 9, because the delete clears Zoe's login."
+        },
+        {
+            "step": "1d",
+            "title": "Log in as Yan",
+            "as": "Yan",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "yan.stayer.api.test.<RUN>@example.com", "password": "YanStayer1!" },
+            "expect": { "status": 200 },
+            "storeCookieAs": "Yan"
+        },
+        {
+            "step": "2a",
+            "title": "Zoe creates a journal",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Zoe Public", "about": "Will be deleted", "category": "Testing", "visibility": "public", "commentsAllowed": true, "chapters": ["One"] },
+            "expect": { "status": 201 },
+            "save": { "ZOE_JOURNAL_ID": "data._id", "ZOE_CHAPTER_ID": "data.chapters.0._id" }
+        },
+        {
+            "step": "2b",
+            "title": "Zoe creates an entry",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/journals/<ZOE_JOURNAL_ID>/entries",
+            "body": { "chapterId": "<ZOE_CHAPTER_ID>", "type": "milestone", "title": "Zoe entry", "preview": "x", "visibility": "public", "commentsAllowed": true },
+            "expect": { "status": 201 },
+            "save": { "ZOE_ENTRY_ID": "data._id" }
+        },
+        {
+            "step": "3a",
+            "title": "Bob follows Zoe's journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<ZOE_JOURNAL_ID>/follow",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "3b",
+            "title": "Bob likes Zoe's entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<ZOE_ENTRY_ID>/like",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "3c",
+            "title": "Bob saves Zoe's entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<ZOE_ENTRY_ID>/save",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "3d",
+            "title": "Bob comments on Zoe's journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<ZOE_JOURNAL_ID>", "text": "Bob on Zoe" },
+            "expect": { "status": 201 },
+            "save": { "BOB_ON_ZOE_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "4a",
+            "title": "Write down Alice's journal counts",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "type": { "data.followerCount": "number", "data.commentCount": "number" } },
+            "save": { "JOURNAL_FOLLOWERS_BEFORE": "data.followerCount", "JOURNAL_COMMENTS_BEFORE": "data.commentCount" }
+        },
+        {
+            "step": "4b",
+            "title": "Write down Alice's entry counts",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 200, "type": { "data.likeCount": "number", "data.bookmarkCount": "number", "data.commentCount": "number" } },
+            "save": { "ENTRY_LIKES_BEFORE": "data.likeCount", "ENTRY_BOOKMARKS_BEFORE": "data.bookmarkCount", "ENTRY_COMMENTS_BEFORE": "data.commentCount" }
+        },
+        {
+            "step": "4c",
+            "title": "Bob creates a temporary journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Bob Temp", "about": "Will be deleted", "category": "Testing", "visibility": "public", "commentsAllowed": true, "chapters": ["One"] },
+            "expect": { "status": 201 },
+            "save": { "BOB_TEMP_JOURNAL_ID": "data._id" }
+        },
+        {
+            "step": "4d",
+            "title": "Zoe follows Alice's public journal",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "4e",
+            "title": "Zoe likes Alice's public entry",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "4f",
+            "title": "Zoe saves Alice's public entry",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "4g",
+            "title": "Zoe comments on Alice's journal",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Zoe on journal" },
+            "expect": { "status": 201 },
+            "save": { "ZOE_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "4h",
+            "title": "Zoe comments on Alice's entry",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<PUBLIC_ENTRY_ID>", "text": "Zoe on entry" },
+            "expect": { "status": 201 },
+            "save": { "ZOE_ENTRY_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "4i",
+            "title": "Zoe comments on Bob's temporary journal",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<BOB_TEMP_JOURNAL_ID>", "text": "Zoe on Bob temp" },
+            "expect": { "status": 201 },
+            "save": { "ZOE_TEMP_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "4j",
+            "title": "Bob replies to Zoe's comment",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments/<ZOE_COMMENT_ID>/replies",
+            "body": { "text": "Bob replies to Zoe" },
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "5a",
+            "title": "Zoe sends Yan a friend request",
+            "as": "Zoe",
+            "method": "POST",
+            "path": "/api/requests/<YAN_ID>/interested",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "5b",
+            "title": "Yan accepts Zoe's friend request",
+            "as": "Yan",
+            "method": "PATCH",
+            "path": "/api/requests/<ZOE_ID>/accepted",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "5c",
+            "title": "Zoe messages Yan over sockets",
+            "socket": {
+                "actions": [
+                    { "connect": "zoe", "as": "Zoe" },
+                    { "connect": "yan", "as": "Yan" },
+                    { "emit": "zoe", "event": "joinRoom" },
+                    { "emit": "yan", "event": "joinRoom" },
+                    { "emit": "zoe", "event": "sendMessage", "data": { "targetUserId": "<YAN_ID>", "text": "hello" } }
+                ],
+                "expect": [
+                    { "client": "yan", "event": "messageReceived", "json": { "lastMessage.text": "hello" }, "exists": ["chatId"] }
+                ]
+            }
+        },
+        {
+            "step": "5d",
+            "title": "Close both sockets",
+            "socket": {
+                "actions": [
+                    { "disconnect": "zoe" },
+                    { "disconnect": "yan" }
+                ]
+            }
+        },
+        {
+            "step": "5e",
+            "title": "The chat of Zoe and Yan is in the database",
+            "db": { "model": "Chat", "op": "count", "filter": { "participants": { "$all": ["<ZOE_ID>", "<YAN_ID>"] } } },
+            "expect": { "json": { "count": 1 } },
+            "note": "Shows that the check in Step 12 is not empty by accident."
+        },
+        {
+            "step": "6",
+            "title": "Zoe deletes her account",
+            "as": "Zoe",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200, "message": "User deleted successfully" },
+            "storeCookieAs": "Zoe",
+            "note": "The cookie is cleared, so Zoe has no login after this step."
+        },
+        {
+            "step": "6b",
+            "title": "Zoe's account is gone from the database",
+            "db": { "model": "User", "op": "count", "filter": { "_id": "<ZOE_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "6c",
+            "title": "Zoe's likes are gone from the database",
+            "db": { "model": "Like", "op": "count", "filter": { "userId": "<ZOE_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "6d",
+            "title": "Zoe's saved entries are gone from the database",
+            "db": { "model": "Bookmark", "op": "count", "filter": { "userId": "<ZOE_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "6e",
+            "title": "Zoe's follows are gone from the database",
+            "db": { "model": "Follow", "op": "count", "filter": { "followerId": "<ZOE_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "6f",
+            "title": "Zoe's connection with Yan is gone from the database",
+            "db": { "model": "Connection", "op": "count", "filter": { "$or": [{ "senderId": "<ZOE_ID>" }, { "receiverId": "<ZOE_ID>" }] } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "7a",
+            "title": "Alice's journal follower and comment counts",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.followerCount": "<JOURNAL_FOLLOWERS_BEFORE>", "data.commentCount": "<JOURNAL_COMMENTS_BEFORE+2>" }
+            },
+            "note": "followerCount is back to the saved number. commentCount is 2 higher: Zoe's journal comment and Bob's reply stay."
+        },
+        {
+            "step": "7b",
+            "title": "Alice's entry like, save and comment counts",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.likeCount": "<ENTRY_LIKES_BEFORE>",
+                    "data.bookmarkCount": "<ENTRY_BOOKMARKS_BEFORE>",
+                    "data.commentCount": "<ENTRY_COMMENTS_BEFORE+1>"
+                }
+            },
+            "note": "commentCount is 1 higher: Zoe's entry comment stays."
+        },
+        {
+            "step": "7c",
+            "title": "Zoe's journal comment shows as Deleted User",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<ZOE_COMMENT_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.text": "Zoe on journal", "data.author.fullName": "Deleted User" },
+                "absent": ["data.author._id"]
+            }
+        },
+        {
+            "step": "7d",
+            "title": "Zoe's entry comment shows as Deleted User",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<ZOE_ENTRY_COMMENT_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.text": "Zoe on entry", "data.author.fullName": "Deleted User" }
+            }
+        },
+        {
+            "step": "7e",
+            "title": "Bob's reply to Zoe is still listed",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<ZOE_COMMENT_ID>/replies",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "text": "Bob replies to Zoe", "author._id": "<BOB_ID>", "author.fullName": "Bob Reader" } }
+            }
+        },
+        {
+            "step": "7f",
+            "title": "Alice hides a comment from a deleted user",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<ZOE_COMMENT_ID>",
+            "body": { "isHidden": true },
+            "expect": { "status": 200, "json": { "data.isHidden": true } }
+        },
+        {
+            "step": "7g",
+            "title": "Alice shows the comment again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/comments/hide/<ZOE_COMMENT_ID>",
+            "body": { "isHidden": false },
+            "expect": { "status": 200, "json": { "data.isHidden": false } }
+        },
+        {
+            "step": "7h",
+            "title": "Zoe's comments on Alice's content are still in the database",
+            "db": { "model": "Comment", "op": "count", "filter": { "_id": { "$in": ["<ZOE_COMMENT_ID>", "<ZOE_ENTRY_COMMENT_ID>"] } } },
+            "expect": { "json": { "count": 2 } }
+        },
+        {
+            "step": "8a",
+            "title": "Zoe's journal is gone",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<ZOE_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8b",
+            "title": "Zoe's entry is gone",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<ZOE_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "8c",
+            "title": "Bob's comment on Zoe's journal is gone",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<BOB_ON_ZOE_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" },
+            "note": "Bob's comment was on Zoe's journal, so it was deleted with that journal."
+        },
+        {
+            "step": "8d",
+            "title": "Zoe's journal is not in Bob's library",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<ZOE_JOURNAL_ID>" } } }
+        },
+        {
+            "step": "8e",
+            "title": "Zoe's entry is not in Bob's saved entries",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<ZOE_ENTRY_ID>" } } }
+        },
+        {
+            "step": "8f",
+            "title": "Zoe's journal is gone from the database",
+            "db": { "model": "Journal", "op": "count", "filter": { "_id": "<ZOE_JOURNAL_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "8g",
+            "title": "Zoe's entry is gone from the database",
+            "db": { "model": "Entry", "op": "count", "filter": { "_id": "<ZOE_ENTRY_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "8h",
+            "title": "Likes on Zoe's entry are gone from the database",
+            "db": { "model": "Like", "op": "count", "filter": { "entryId": "<ZOE_ENTRY_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "8i",
+            "title": "Saves on Zoe's entry are gone from the database",
+            "db": { "model": "Bookmark", "op": "count", "filter": { "entryId": "<ZOE_ENTRY_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "8j",
+            "title": "Follows on Zoe's journal are gone from the database",
+            "db": { "model": "Follow", "op": "count", "filter": { "journalId": "<ZOE_JOURNAL_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "8k",
+            "title": "Comments on Zoe's journal are gone from the database",
+            "db": { "model": "Comment", "op": "count", "filter": { "journalId": "<ZOE_JOURNAL_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "9",
+            "title": "Zoe's old token is rejected",
+            "as": "Logged out",
+            "method": "GET",
+            "path": "/api/users",
+            "cookie": "token=<ZOE_TOKEN>",
+            "expect": { "status": 401, "message": "Invalid Credential!" }
+        },
+        {
+            "step": "10a",
+            "title": "A comment from a deleted user shows as Deleted User",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<ZOE_TEMP_COMMENT_ID>",
+            "expect": { "status": 200, "json": { "data.author.fullName": "Deleted User" } }
+        },
+        {
+            "step": "10b",
+            "title": "Bob deletes his temporary journal",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<BOB_TEMP_JOURNAL_ID>",
+            "expect": { "status": 200, "message": "Journal and all associated data deleted successfully" }
+        },
+        {
+            "step": "10c",
+            "title": "The comment is deleted with the journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<ZOE_TEMP_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "10d",
+            "title": "The comment is gone from the database",
+            "db": { "model": "Comment", "op": "count", "filter": { "_id": "<ZOE_TEMP_COMMENT_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "11a",
+            "title": "The chat stays for Yan",
+            "as": "Yan",
+            "method": "GET",
+            "path": "/api/chats/<ZOE_ID>",
+            "expect": {
+                "status": 200,
+                "has": { "data.messages": { "text": "hello" } }
+            },
+            "note": "Yan still has an account, so the chat stays."
+        },
+        {
+            "step": "11b",
+            "title": "Zoe shows as Unknown User in Yan's chats",
+            "as": "Yan",
+            "method": "GET",
+            "path": "/api/chats",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "user._id": "<ZOE_ID>", "user.isUnknown": true } }
+            }
+        },
+        {
+            "step": "12a",
+            "title": "Yan deletes his account",
+            "as": "Yan",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200 },
+            "storeCookieAs": "Yan"
+        },
+        {
+            "step": "12b",
+            "title": "The chat of Zoe and Yan is deleted",
+            "db": { "model": "Chat", "op": "count", "filter": { "participants": { "$all": ["<ZOE_ID>", "<YAN_ID>"] } } },
+            "expect": { "json": { "count": 0 } },
+            "note": "Nobody left in the chat has an account, so the chat is deleted."
+        },
+        {
+            "step": "12c",
+            "title": "Yan's account is gone from the database",
+            "db": { "model": "User", "op": "count", "filter": { "_id": "<YAN_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        }
+    ],
+    "notes": [
+        "The document's fixed emails zoe.leaver@example.com and yan.stayer@example.com carry .api.test.<RUN>@ so the cleanup can find them.",
+        "The simultaneous delete of Zoe and Yan (the last paragraph of Section 41) is a warning about a race. It is not a step and is not tested.",
+        "Step 7a and 7b compare against the counts written down in Steps 4a and 4b."
+    ]
+}

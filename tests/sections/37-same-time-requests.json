@@ -1,0 +1,245 @@
+{
+    "section": 37,
+    "title": "Two requests at the same time",
+    "notes": [
+        "Step 5 in the document says the chapters have order 1 to 4. At this point the public journal has three chapters (Foundation, Launch, Surprise): the Retrospective chapter was deleted in an earlier section. The two lists therefore have three chapters and the check is order 1 to 3. The two lists differ only in the first two places, so the end state is exactly one of the two lists when the first two chapters are Foundation and Launch with order 1 and 2 and Surprise is last.",
+        "A step with several requests at the same moment can only check the statuses and each request's own result. Every step is followed by normal steps that read the result."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob removes his earlier like, so he has none",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "statusIn": [200, 404] }
+        },
+        {
+            "step": "1b",
+            "title": "Bob likes the same entry twice at once: one 201 and one 409",
+            "requests": [
+                { "as": "Bob", "method": "POST", "path": "/api/entries/<PUBLIC_ENTRY_ID>/like" },
+                { "as": "Bob", "method": "POST", "path": "/api/entries/<PUBLIC_ENTRY_ID>/like" }
+            ],
+            "expect": { "statusesAnyOrder": [201, 409] }
+        },
+        {
+            "step": "1c",
+            "title": "Count the like rows of the entry",
+            "db": { "model": "Like", "op": "count", "filter": { "entryId": "<PUBLIC_ENTRY_ID>" } },
+            "expect": { "min": { "count": 1 } },
+            "save": { "RACE_LIKE_ROWS": "count" }
+        },
+        {
+            "step": "1d",
+            "title": "The entry likeCount is at least 1 and matches the like rows",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 200, "min": { "data.likeCount": 1 }, "json": { "data.likeCount": "<RACE_LIKE_ROWS>" } }
+        },
+        {
+            "step": "1e",
+            "title": "Bob has exactly one like on the entry",
+            "db": { "model": "Like", "op": "count", "filter": { "userId": "<BOB_ID>", "entryId": "<PUBLIC_ENTRY_ID>" } },
+            "expect": { "json": { "count": 1 } }
+        },
+        {
+            "step": "2",
+            "title": "Bob unfollows the journal, so he does not follow it",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "2b",
+            "title": "Bob reads the followerCount before the pair",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "type": { "data.followerCount": "number" } },
+            "save": { "RACE_FOLLOWERS_BEFORE": "data.followerCount" }
+        },
+        {
+            "step": "2c",
+            "title": "Bob follows the same journal twice at once: one 201 and one 409",
+            "requests": [
+                { "as": "Bob", "method": "POST", "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow" },
+                { "as": "Bob", "method": "POST", "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow" }
+            ],
+            "expect": { "statusesAnyOrder": [201, 409] }
+        },
+        {
+            "step": "2d",
+            "title": "The followerCount went up by 1",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.followerCount": "<RACE_FOLLOWERS_BEFORE+1>" } }
+        },
+        {
+            "step": "2e",
+            "title": "Bob has exactly one active follow row",
+            "db": { "model": "Follow", "op": "count", "filter": { "followerId": "<BOB_ID>", "journalId": "<PUBLIC_JOURNAL_ID>", "status": "active" } },
+            "expect": { "json": { "count": 1 } }
+        },
+        {
+            "step": "3",
+            "title": "Bob removes the same like twice at once: one 200 and one 404",
+            "requests": [
+                { "as": "Bob", "method": "DELETE", "path": "/api/entries/<PUBLIC_ENTRY_ID>/like" },
+                { "as": "Bob", "method": "DELETE", "path": "/api/entries/<PUBLIC_ENTRY_ID>/like" }
+            ],
+            "expect": { "statusesAnyOrder": [200, 404] }
+        },
+        {
+            "step": "3b",
+            "title": "Count the like rows of the entry after the removal",
+            "db": { "model": "Like", "op": "count", "filter": { "entryId": "<PUBLIC_ENTRY_ID>" } },
+            "save": { "RACE_LIKE_ROWS_AFTER": "count" }
+        },
+        {
+            "step": "3c",
+            "title": "The entry likeCount is not below 0 and matches the like rows",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 200, "min": { "data.likeCount": 0 }, "json": { "data.likeCount": "<RACE_LIKE_ROWS_AFTER>" } }
+        },
+        {
+            "step": "3d",
+            "title": "Bob has no like on the entry",
+            "db": { "model": "Like", "op": "count", "filter": { "userId": "<BOB_ID>", "entryId": "<PUBLIC_ENTRY_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "4",
+            "title": "Bob creates a comment for the race",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Race parent" },
+            "expect": { "status": 201, "exists": ["data._id"] },
+            "save": { "RACE_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "4b",
+            "title": "Bob deletes the comment while Carol replies to it",
+            "requests": [
+                { "as": "Bob", "method": "DELETE", "path": "/api/comments/<RACE_COMMENT_ID>", "expect": { "status": 200 } },
+                { "as": "Carol", "method": "POST", "path": "/api/comments/<RACE_COMMENT_ID>/replies", "body": { "text": "race" }, "expect": { "statusIn": [201, 404] } }
+            ]
+        },
+        {
+            "step": "4c",
+            "title": "The comment is gone",
+            "db": { "model": "Comment", "op": "count", "filter": { "_id": "<RACE_COMMENT_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "4d",
+            "title": "No reply is left behind the deleted comment",
+            "db": { "model": "Comment", "op": "count", "filter": { "parentId": "<RACE_COMMENT_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "4e",
+            "title": "Count the journal comments that remain",
+            "db": { "model": "Comment", "op": "count", "filter": { "journalId": "<PUBLIC_JOURNAL_ID>", "entryId": null } },
+            "save": { "RACE_JOURNAL_COMMENTS": "count" }
+        },
+        {
+            "step": "4f",
+            "title": "The journal commentCount matches the comments that remain",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.commentCount": "<RACE_JOURNAL_COMMENTS>" } }
+        },
+        {
+            "step": "5",
+            "title": "Alice changes the chapter order twice at once",
+            "requests": [
+                {
+                    "as": "Alice",
+                    "method": "PATCH",
+                    "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+                    "body": {
+                        "chapters": [
+                            { "cid": "<CHAPTER_1_ID>", "title": "Foundation (renamed)" },
+                            { "cid": "<CHAPTER_2_ID>", "title": "Launch (renamed)" },
+                            { "cid": "<SURPRISE_CHAPTER_ID>", "title": "Surprise" }
+                        ]
+                    },
+                    "expect": { "statusIn": [200, 409] }
+                },
+                {
+                    "as": "Alice",
+                    "method": "PATCH",
+                    "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+                    "body": {
+                        "chapters": [
+                            { "cid": "<CHAPTER_2_ID>", "title": "Launch (renamed)" },
+                            { "cid": "<CHAPTER_1_ID>", "title": "Foundation (renamed)" },
+                            { "cid": "<SURPRISE_CHAPTER_ID>", "title": "Surprise" }
+                        ]
+                    },
+                    "expect": { "statusIn": [200, 409] }
+                }
+            ],
+            "timeoutMs": 120000,
+            "note": "Both 200, or one 200 and one 409 'Another request changed this data at the same time. Please retry.'"
+        },
+        {
+            "step": "5b",
+            "title": "The chapters match one list, with order 1 to 3 and no gap or repeat",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "length": { "data.chapters": 3 },
+                "json": {
+                    "data.chapters.0.order": 1,
+                    "data.chapters.1.order": 2,
+                    "data.chapters.2.order": 3,
+                    "data.chapters.2._id": "<SURPRISE_CHAPTER_ID>"
+                },
+                "has": { "data.chapters": [{ "_id": "<CHAPTER_1_ID>" }, { "_id": "<CHAPTER_2_ID>" }, { "_id": "<SURPRISE_CHAPTER_ID>" }] }
+            }
+        },
+        {
+            "step": "6",
+            "title": "Alice creates a new public entry",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": { "chapterId": "<CHAPTER_1_ID>", "type": "journal", "title": "Race entry", "preview": "x", "visibility": "public" },
+            "expect": { "status": 201, "exists": ["data._id"] },
+            "save": { "RACE_ENTRY_ID": "data._id" },
+            "timeoutMs": 120000
+        },
+        {
+            "step": "6b",
+            "title": "Alice deletes the entry while Bob likes it",
+            "requests": [
+                { "as": "Alice", "method": "DELETE", "path": "/api/entries/<RACE_ENTRY_ID>", "expect": { "status": 200 } },
+                { "as": "Bob", "method": "POST", "path": "/api/entries/<RACE_ENTRY_ID>/like", "expect": { "statusIn": [201, 404] } }
+            ],
+            "timeoutMs": 120000
+        },
+        {
+            "step": "6c",
+            "title": "The entry is gone",
+            "db": { "model": "Entry", "op": "count", "filter": { "_id": "<RACE_ENTRY_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        },
+        {
+            "step": "6d",
+            "title": "No like points at the deleted entry",
+            "db": { "model": "Like", "op": "count", "filter": { "entryId": "<RACE_ENTRY_ID>" } },
+            "expect": { "json": { "count": 0 } }
+        }
+    ]
+}

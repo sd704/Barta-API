@@ -1,0 +1,1009 @@
+{
+  "section": 16,
+  "title": "Chapters",
+  "steps": [
+    {
+      "step": "1",
+      "title": "Alice lists chapters",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters",
+      "expect": {
+        "status": 200,
+        "length": {
+          "data": 3
+        },
+        "json": {
+          "data.0.title": "Foundation",
+          "data.0.order": 1,
+          "data.1.title": "Launch",
+          "data.1.order": 2,
+          "data.2.title": "Surprise",
+          "data.2.order": 3
+        }
+      }
+    },
+    {
+      "step": "2",
+      "title": "Bob lists chapters",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters",
+      "expect": {
+        "status": 200,
+        "length": {
+          "data": 3
+        },
+        "json": {
+          "data.0.title": "Foundation",
+          "data.0.order": 1,
+          "data.1.title": "Launch",
+          "data.1.order": 2,
+          "data.2.title": "Surprise",
+          "data.2.order": 3,
+          "data.0._id": "<CHAPTER_1_ID>",
+          "data.1._id": "<CHAPTER_2_ID>",
+          "data.2._id": "<SURPRISE_CHAPTER_ID>"
+        }
+      }
+    },
+    {
+      "step": "3",
+      "title": "Alice adds a chapter at the end",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "title": "Retrospective"
+          }
+        ]
+      },
+      "expect": {
+        "status": 200,
+        "message": "Journal updated successfully",
+        "length": {
+          "data.chapters": 4
+        },
+        "json": {
+          "data.chapters.0.title": "Foundation",
+          "data.chapters.0.order": 1,
+          "data.chapters.1.title": "Launch",
+          "data.chapters.1.order": 2,
+          "data.chapters.2.title": "Surprise",
+          "data.chapters.2.order": 3,
+          "data.chapters.3.title": "Retrospective",
+          "data.chapters.3.order": 4
+        },
+        "exists": [
+          "data.chapters.3._id"
+        ],
+        "type": {
+          "data.aiSummary": "string"
+        }
+      },
+      "save": {
+        "DISPOSABLE_CHAPTER_ID": "data.chapters.3._id"
+      }
+    },
+    {
+      "step": "4",
+      "title": "Alice renames Launch",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "cid": "<DISPOSABLE_CHAPTER_ID>",
+            "title": "Retrospective"
+          }
+        ]
+      },
+      "expect": {
+        "status": 200,
+        "length": {
+          "data.chapters": 4
+        },
+        "json": {
+          "data.chapters.0.title": "Foundation",
+          "data.chapters.0.order": 1,
+          "data.chapters.1.title": "Launch (renamed)",
+          "data.chapters.1.order": 2,
+          "data.chapters.2.title": "Surprise",
+          "data.chapters.2.order": 3,
+          "data.chapters.3.title": "Retrospective",
+          "data.chapters.3.order": 4,
+          "data.chapters.0._id": "<CHAPTER_1_ID>",
+          "data.chapters.1._id": "<CHAPTER_2_ID>",
+          "data.chapters.2._id": "<SURPRISE_CHAPTER_ID>",
+          "data.chapters.3._id": "<DISPOSABLE_CHAPTER_ID>"
+        }
+      }
+    },
+    {
+      "step": "5",
+      "title": "Alice adds a chapter in the middle and reorders in one request",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          },
+          {
+            "title": "Middle"
+          },
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "cid": "<DISPOSABLE_CHAPTER_ID>",
+            "title": "Retrospective"
+          }
+        ]
+      },
+      "expect": {
+        "status": 200,
+        "length": {
+          "data.chapters": 5
+        },
+        "json": {
+          "data.chapters.0.title": "Launch (renamed)",
+          "data.chapters.0.order": 1,
+          "data.chapters.1.title": "Middle",
+          "data.chapters.1.order": 2,
+          "data.chapters.2.title": "Foundation",
+          "data.chapters.2.order": 3,
+          "data.chapters.3.title": "Surprise",
+          "data.chapters.3.order": 4,
+          "data.chapters.4.title": "Retrospective",
+          "data.chapters.4.order": 5,
+          "data.chapters.0._id": "<CHAPTER_2_ID>",
+          "data.chapters.2._id": "<CHAPTER_1_ID>",
+          "data.chapters.3._id": "<SURPRISE_CHAPTER_ID>",
+          "data.chapters.4._id": "<DISPOSABLE_CHAPTER_ID>"
+        },
+        "exists": [
+          "data.chapters.1._id"
+        ]
+      },
+      "save": {
+        "MIDDLE_CHAPTER_ID": "data.chapters.1._id"
+      }
+    },
+    {
+      "step": "6",
+      "title": "Alice puts the chapters back and renames in one request",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          },
+          {
+            "cid": "<MIDDLE_CHAPTER_ID>",
+            "title": "Middle"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "cid": "<DISPOSABLE_CHAPTER_ID>",
+            "title": "Retrospective"
+          }
+        ]
+      },
+      "expect": {
+        "status": 200,
+        "length": {
+          "data.chapters": 5
+        },
+        "json": {
+          "data.chapters.0.title": "Foundation",
+          "data.chapters.0.order": 1,
+          "data.chapters.1.title": "Launch (renamed)",
+          "data.chapters.1.order": 2,
+          "data.chapters.2.title": "Middle",
+          "data.chapters.2.order": 3,
+          "data.chapters.3.title": "Surprise",
+          "data.chapters.3.order": 4,
+          "data.chapters.4.title": "Retrospective",
+          "data.chapters.4.order": 5
+        }
+      }
+    },
+    {
+      "step": "7",
+      "title": "Alice deletes the Middle chapter",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters/<MIDDLE_CHAPTER_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Chapter and all associated entries deleted successfully"
+      }
+    },
+    {
+      "step": "7b",
+      "title": "Alice lists chapters again: no gap in order",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters",
+      "expect": {
+        "status": 200,
+        "length": {
+          "data": 4
+        },
+        "json": {
+          "data.0.title": "Foundation",
+          "data.0.order": 1,
+          "data.1.title": "Launch (renamed)",
+          "data.1.order": 2,
+          "data.2.title": "Surprise",
+          "data.2.order": 3,
+          "data.3.title": "Retrospective",
+          "data.3.order": 4
+        }
+      }
+    },
+    {
+      "step": "8",
+      "title": "A list with a chapter left out is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          }
+        ]
+      },
+      "expect": {
+        "status": 409,
+        "message": "chapters must include every existing chapter exactly once"
+      }
+    },
+    {
+      "step": "9",
+      "title": "A chapter that is not on this journal is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "cid": "<DISPOSABLE_CHAPTER_ID>",
+            "title": "Retrospective"
+          },
+          {
+            "cid": "<MISSING_ID>",
+            "title": "x"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "Chapter does not belong to this journal: <MISSING_ID>"
+      }
+    },
+    {
+      "step": "10",
+      "title": "The same chapter twice is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "Duplicate chapter ID"
+      }
+    },
+    {
+      "step": "11",
+      "title": "An empty chapter list is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": []
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters must be a non-empty array"
+      }
+    },
+    {
+      "step": "12",
+      "title": "A chapter list that is not an array is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": "Foundation"
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters must be a non-empty array"
+      }
+    },
+    {
+      "step": "13",
+      "title": "A chapter id that is not an id is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "not-an-id",
+            "title": "x"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid chapter ID at chapters[0]"
+      }
+    },
+    {
+      "step": "14",
+      "title": "An empty chapter title is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": ""
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters[0].title is required"
+      }
+    },
+    {
+      "step": "15",
+      "title": "A new chapter with no title is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {}
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters[0].title is required"
+      }
+    },
+    {
+      "step": "16",
+      "title": "A chapter order field is ignored",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "   ",
+            "order": 5
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters[0].title is required"
+      }
+    },
+    {
+      "step": "17",
+      "title": "Bob cannot change the chapters",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "cid": "<DISPOSABLE_CHAPTER_ID>",
+            "title": "Retrospective"
+          }
+        ]
+      },
+      "expect": {
+        "status": 403,
+        "message": "Only the journal author can perform this action"
+      }
+    },
+    {
+      "step": "18",
+      "title": "The old add chapter route is gone",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters",
+      "body": {
+        "title": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Route not found: /api/journals/<PUBLIC_JOURNAL_ID>/chapters"
+      }
+    },
+    {
+      "step": "19",
+      "title": "The old reorder route is gone",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters/reorder",
+      "body": {
+        "chaptersInOrder": [
+          "<CHAPTER_1_ID>"
+        ]
+      },
+      "expect": {
+        "status": 404,
+        "message": "Route not found: /api/journals/<PUBLIC_JOURNAL_ID>/chapters/reorder"
+      }
+    },
+    {
+      "step": "20",
+      "title": "A missing chapter cannot be deleted",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters/<MISSING_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Chapter does not exist"
+      }
+    },
+    {
+      "step": "21",
+      "title": "Dave cannot list the chapters of the friends journal",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/journals/<FRIENDS_JOURNAL_ID>/chapters",
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "22",
+      "title": "Bob cannot list the chapters of the private journal",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PRIVATE_JOURNAL_ID>/chapters",
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "23",
+      "title": "Dave lists the chapters of a journal he only previews",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/journals/<SELECTED_JOURNAL_ID>/chapters",
+      "expect": {
+        "status": 200,
+        "message": "Journal chapters retrieved successfully",
+        "type": {
+          "data": "array"
+        }
+      }
+    },
+    {
+      "step": "24",
+      "title": "Bob cannot delete a chapter",
+      "as": "Bob",
+      "method": "DELETE",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters/<CHAPTER_1_ID>",
+      "expect": {
+        "status": 403,
+        "message": "Only the journal author can perform this action"
+      }
+    },
+    {
+      "step": "24b",
+      "title": "The chapter is still there",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "_id": "<CHAPTER_1_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "25",
+      "title": "A chapter id that is not an id is rejected",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters/<BAD_ID>",
+      "expect": {
+        "status": 400,
+        "message": "Invalid Chapter ID"
+      }
+    },
+    {
+      "step": "26a",
+      "title": "A chapter that is a string",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          "x"
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters[0] must be an object"
+      }
+    },
+    {
+      "step": "26b",
+      "title": "A chapter title that is a number",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "title": 5
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters[0].title must be a string"
+      }
+    },
+    {
+      "step": "26c",
+      "title": "A chapter title over 120 characters",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "{{repeat:a:121}}"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters[0].title cannot exceed 120 characters"
+      }
+    },
+    {
+      "step": "26d",
+      "title": "A blank new chapter title with an unknown key",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "title": "   ",
+            "extra": 1
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters[0].title is required"
+      }
+    },
+    {
+      "step": "26e",
+      "title": "More than 100 chapters",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "chapters": [
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          },
+          {
+            "title": "n"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "chapters cannot contain more than 100 items"
+      }
+    }
+  ]
+}

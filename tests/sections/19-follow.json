@@ -1,0 +1,328 @@
+{
+    "section": 19,
+    "title": "Follow",
+    "notes": [
+        "Step 20: the document says followerCount goes down by 1. The unfollow response has no data, so steps 20pre and 20a read it from the followers list."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob follows the public journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "message": "You are now following 'Product Build Log v2'", "json": { "data.status": "active" } }
+        },
+        {
+            "step": "2",
+            "title": "Bob cannot follow it again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 409, "message": "You are already following 'Product Build Log v2'" }
+        },
+        {
+            "step": "3",
+            "title": "A follow body is not read",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<MISSING_ID>/follow",
+            "body": { "x": 1 },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "4",
+            "title": "Alice cannot follow her own journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 403, "message": "You cannot follow your own journal" }
+        },
+        {
+            "step": "5",
+            "title": "Dave cannot follow the friends journal",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "6",
+            "title": "Carol follows the friends journal",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "active" } }
+        },
+        {
+            "step": "7",
+            "title": "Bob cannot follow the private journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8",
+            "title": "Dave cannot follow the subscribed journal without a subscription",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>/follow",
+            "expect": { "status": 403, "message": "Subscribe to this author to follow 'Subscriber Deep Dive'" }
+        },
+        {
+            "step": "9",
+            "title": "Bob lists followers",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?page=1&limit=20",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "user._id": "<BOB_ID>", "status": "active" } },
+                "hasNo": { "data": { "status": "pending" } },
+                "absent": ["pendingCount"]
+            }
+        },
+        {
+            "step": "10",
+            "title": "Bob cannot ask for pending followers",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?status=pending",
+            "expect": { "status": 403, "message": "Only the journal author can review pending follow requests" }
+        },
+        {
+            "step": "11",
+            "title": "Alice lists active followers",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?status=active",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "user._id": "<BOB_ID>", "status": "active" } },
+                "hasNo": { "data": { "status": "pending" } },
+                "type": { "pendingCount": "number" }
+            }
+        },
+        {
+            "step": "12",
+            "title": "A bad follower status is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?status=rejected",
+            "expect": { "status": 400, "message": "status must be either pending or active" }
+        },
+        {
+            "step": "13",
+            "title": "Alice cannot review herself",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<ALICE_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 400, "message": "You cannot review your own follow request" }
+        },
+        {
+            "step": "14",
+            "title": "Alice cannot approve a user who never requested",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<DAVE_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 404, "message": "No follow request exists for this user" }
+        },
+        {
+            "step": "15",
+            "title": "Alice cannot set a follow back to pending",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<BOB_ID>",
+            "body": { "status": "pending" },
+            "expect": { "status": 400, "message": "pending is assigned automatically and cannot be set manually" }
+        },
+        {
+            "step": "16",
+            "title": "A bad review status is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<BOB_ID>",
+            "body": { "status": "maybe" },
+            "expect": { "status": 400, "message": "status must be either active or rejected" }
+        },
+        {
+            "step": "17",
+            "title": "Bob cannot review a follower",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<CAROL_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 403, "message": "Only the journal author can perform this action" }
+        },
+        {
+            "step": "18",
+            "title": "Dave cannot unfollow a journal he does not follow",
+            "as": "Dave",
+            "method": "DELETE",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "You are not following this journal" }
+        },
+        {
+            "step": "19",
+            "title": "Alice cannot unfollow her own journal",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/follow",
+            "expect": { "status": 403, "message": "You cannot unfollow your own journal" }
+        },
+        {
+            "step": "20pre",
+            "title": "Carol reads the follower count of the friends journal",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/followers",
+            "expect": { "status": 200, "type": { "followerCount": "number" } },
+            "save": { "FRIENDS_FOLLOWER_COUNT_BEFORE": "followerCount" }
+        },
+        {
+            "step": "20",
+            "title": "Carol unfollows the friends journal",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/follow",
+            "expect": { "status": 200, "message": "You unfollowed 'Friends Only Diary'" }
+        },
+        {
+            "step": "20a",
+            "title": "followerCount went down by 1",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/followers",
+            "expect": { "status": 200, "json": { "followerCount": "<FRIENDS_FOLLOWER_COUNT_BEFORE-1>" } }
+        },
+        {
+            "step": "20b",
+            "title": "Carol follows the friends journal again",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "message": "You are now following 'Friends Only Diary'", "json": { "data.status": "active" } }
+        },
+        {
+            "step": "21a",
+            "title": "Follow with an id that is not an id",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<BAD_ID>/follow",
+            "expect": { "status": 400, "message": "Invalid Journal ID" }
+        },
+        {
+            "step": "21b",
+            "title": "Follow a journal that does not exist",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<MISSING_ID>/follow",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "21c",
+            "title": "Unfollow a journal that does not exist",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<MISSING_ID>/follow",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "21d",
+            "title": "A follow body that is a list is not read",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<MISSING_ID>/follow",
+            "body": [],
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "21e",
+            "title": "An unfollow body is not read",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<MISSING_ID>/follow",
+            "body": { "x": 1 },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "22a",
+            "title": "A page of 0 becomes 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?page=0",
+            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+        },
+        {
+            "step": "22b",
+            "title": "A limit of 51 becomes 50",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?limit=51",
+            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+        },
+        {
+            "step": "22c",
+            "title": "An unknown query field is ignored",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?foo=bar",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "23",
+            "title": "Alice lists pending followers when there are none",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?status=pending",
+            "expect": { "status": 200, "message": "Followers of 'Product Build Log v2'", "length": { "data": 0 }, "json": { "pendingCount": 0 } }
+        },
+        {
+            "step": "24",
+            "title": "Bob cannot list the followers of a private journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/followers",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "25a",
+            "title": "Reject a user who never followed, with an unknown field",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<MISSING_ID>",
+            "body": { "status": "rejected", "x": 1 },
+            "expect": { "status": 404, "message": "No follow request exists for this user" }
+        },
+        {
+            "step": "25b",
+            "title": "A review body that is not an object is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<BOB_ID>",
+            "body": [],
+            "expect": { "status": 400, "message": "Request body must be an object" }
+        },
+        {
+            "step": "25c",
+            "title": "Reject a user who never followed",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<MISSING_ID>",
+            "body": { "status": "rejected" },
+            "expect": { "status": 404, "message": "No follow request exists for this user" }
+        },
+        {
+            "step": "25d",
+            "title": "Approve a user who no longer exists",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers/<MISSING_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 404, "message": "This user no longer exists" }
+        }
+    ]
+}

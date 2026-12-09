@@ -1,0 +1,1283 @@
+{
+  "section": 22,
+  "title": "Comments",
+  "steps": [
+    {
+      "step": "0a",
+      "title": "Bob reads the journal comment count before any comment",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "type": {
+          "data.commentCount": "number"
+        }
+      },
+      "save": {
+        "JCOUNT_0": "data.commentCount"
+      },
+      "note": "Baseline for the count checks in steps 1, 2, 4 and 5. Not in the document."
+    },
+    {
+      "step": "0b",
+      "title": "Bob reads the entry comment count before any comment",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+      "expect": {
+        "status": 200,
+        "type": {
+          "data.commentCount": "number"
+        }
+      },
+      "save": {
+        "ECOUNT_0": "data.commentCount"
+      },
+      "note": "Baseline for the count checks. Not in the document."
+    },
+    {
+      "step": "1",
+      "title": "Bob comments on the public journal",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PUBLIC_JOURNAL_ID>",
+        "text": "Great journal so far!"
+      },
+      "expect": {
+        "status": 201,
+        "message": "Your comment was added",
+        "exists": [
+          "data._id"
+        ],
+        "json": {
+          "data.replyCount": 0,
+          "data.text": "Great journal so far!"
+        }
+      },
+      "save": {
+        "BOB_COMMENT_ID": "data._id"
+      }
+    },
+    {
+      "step": "1a",
+      "title": "The journal commentCount went up by 1",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.commentCount": "<JCOUNT_0+1>"
+        }
+      }
+    },
+    {
+      "step": "2",
+      "title": "Bob comments on the public entry",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "entryId": "<PUBLIC_ENTRY_ID>",
+        "text": "Nice milestone!"
+      },
+      "expect": {
+        "status": 201,
+        "message": "Your comment was added",
+        "exists": [
+          "data._id"
+        ]
+      },
+      "save": {
+        "BOB_ENTRY_COMMENT_ID": "data._id"
+      }
+    },
+    {
+      "step": "2a",
+      "title": "The entry commentCount went up by 1",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.commentCount": "<ECOUNT_0+1>"
+        }
+      }
+    },
+    {
+      "step": "2b",
+      "title": "The journal commentCount did not change",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.commentCount": "<JCOUNT_0+1>"
+        }
+      }
+    },
+    {
+      "step": "3",
+      "title": "Dave comments on the public journal",
+      "as": "Dave",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PUBLIC_JOURNAL_ID>",
+        "text": "Dave was here"
+      },
+      "expect": {
+        "status": 201,
+        "message": "Your comment was added",
+        "exists": [
+          "data._id"
+        ]
+      },
+      "save": {
+        "DAVE_COMMENT_ID": "data._id"
+      }
+    },
+    {
+      "step": "4",
+      "title": "Carol replies to Bob",
+      "as": "Carol",
+      "method": "POST",
+      "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+      "body": {
+        "text": "Agree with Bob!"
+      },
+      "expect": {
+        "status": 201,
+        "message": "Your reply was added",
+        "exists": [
+          "data._id"
+        ],
+        "json": {
+          "data.parentId": "<BOB_COMMENT_ID>"
+        }
+      },
+      "save": {
+        "CAROL_REPLY_ID": "data._id"
+      }
+    },
+    {
+      "step": "4a",
+      "title": "The journal commentCount went up by 1 for Carol's reply",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.commentCount": "<JCOUNT_0+3>"
+        }
+      }
+    },
+    {
+      "step": "5",
+      "title": "Bob replies on his entry comment",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments/<BOB_ENTRY_COMMENT_ID>/replies",
+      "body": {
+        "text": "Replying on the entry"
+      },
+      "expect": {
+        "status": 201,
+        "message": "Your reply was added",
+        "exists": [
+          "data._id"
+        ]
+      }
+    },
+    {
+      "step": "5a",
+      "title": "The entry commentCount went up by 1 again",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.commentCount": "<ECOUNT_0+2>"
+        }
+      }
+    },
+    {
+      "step": "5b",
+      "title": "The journal commentCount did not change",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.commentCount": "<JCOUNT_0+3>"
+        }
+      }
+    },
+    {
+      "step": "6",
+      "title": "Bob lists journal comments",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&page=1&limit=20",
+      "expect": {
+        "status": 200,
+        "message": "Comments retrieved successfully",
+        "json": {
+          "commentsOpen": true
+        },
+        "has": {
+          "data": [
+            {
+              "_id": "<BOB_COMMENT_ID>",
+              "replyCount": 1
+            },
+            {
+              "_id": "<DAVE_COMMENT_ID>",
+              "replyCount": 0
+            }
+          ]
+        },
+        "hasNo": {
+          "data": [
+            {
+              "_id": "<CAROL_REPLY_ID>"
+            },
+            {
+              "_id": "<BOB_ENTRY_COMMENT_ID>"
+            }
+          ]
+        },
+        "exists": [
+          "pagination"
+        ]
+      }
+    },
+    {
+      "step": "7",
+      "title": "Bob lists entry comments",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?entryId=<PUBLIC_ENTRY_ID>",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "_id": "<BOB_ENTRY_COMMENT_ID>"
+          }
+        },
+        "hasNo": {
+          "data": [
+            {
+              "_id": "<BOB_COMMENT_ID>"
+            },
+            {
+              "_id": "<DAVE_COMMENT_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "8",
+      "title": "A comment list with no target is rejected",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments",
+      "expect": {
+        "status": 400,
+        "message": "journalId or entryId is required"
+      }
+    },
+    {
+      "step": "9",
+      "title": "Both targets at once is rejected",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&entryId=<PUBLIC_ENTRY_ID>",
+      "expect": {
+        "status": 400,
+        "message": "Send journalId or entryId, not both"
+      }
+    },
+    {
+      "step": "10",
+      "title": "A bad journal id is rejected",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?journalId=<BAD_ID>",
+      "expect": {
+        "status": 400,
+        "message": "Invalid journalId"
+      }
+    },
+    {
+      "step": "11",
+      "title": "A missing journal is not found",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?journalId=<MISSING_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "12",
+      "title": "A missing entry is not found",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?entryId=<MISSING_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Entry does not exist"
+      }
+    },
+    {
+      "step": "13",
+      "title": "Bob cannot list comments on an entry he cannot read",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?entryId=<FRIENDS_ENTRY_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Entry does not exist"
+      }
+    },
+    {
+      "step": "14",
+      "title": "Dave cannot list comments on the selected journal",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/comments?journalId=<SELECTED_JOURNAL_ID>",
+      "expect": {
+        "status": 403,
+        "message": "Comments are available after you receive access to this journal"
+      }
+    },
+    {
+      "step": "15",
+      "title": "Dave cannot list comments on a hidden entry",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/comments?entryId=<SELECTED_JOURNAL_ENTRY_ID>",
+      "expect": {
+        "status": 403,
+        "message": "Entries are hidden for this journal"
+      }
+    },
+    {
+      "step": "16",
+      "title": "Dave cannot list comments on the friends journal",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/comments?journalId=<FRIENDS_JOURNAL_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "17",
+      "title": "An unknown comment query is ignored",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&sort=new",
+      "expect": {
+        "status": 200,
+        "message": "Comments retrieved successfully",
+        "has": {
+          "data": [
+            {
+              "_id": "<BOB_COMMENT_ID>"
+            },
+            {
+              "_id": "<DAVE_COMMENT_ID>"
+            }
+          ]
+        }
+      },
+      "note": "Oldest first is not checked: the public journal may hold comments from other users."
+    },
+    {
+      "step": "18",
+      "title": "A blank comment is rejected",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PUBLIC_JOURNAL_ID>",
+        "text": "   "
+      },
+      "expect": {
+        "status": 400,
+        "message": "text is required"
+      }
+    },
+    {
+      "step": "19",
+      "title": "A comment over 2000 characters is rejected",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PUBLIC_JOURNAL_ID>",
+        "text": "{{repeat:a:2001}}"
+      },
+      "expect": {
+        "status": 400,
+        "message": "text cannot exceed 2000 characters"
+      }
+    },
+    {
+      "step": "20",
+      "title": "A parent id on a new comment is ignored",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PUBLIC_JOURNAL_ID>",
+        "text": "   ",
+        "parentId": "<BOB_COMMENT_ID>"
+      },
+      "expect": {
+        "status": 400,
+        "message": "text is required"
+      }
+    },
+    {
+      "step": "21",
+      "title": "Bob cannot comment on the private journal",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PRIVATE_JOURNAL_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "22",
+      "title": "Alice cannot comment on her private journal",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PRIVATE_JOURNAL_ID>",
+        "text": "Note to self"
+      },
+      "expect": {
+        "status": 403,
+        "message": "Comments are not allowed on a private journal"
+      }
+    },
+    {
+      "step": "23",
+      "title": "Alice cannot comment on her private entry",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "entryId": "<PRIVATE_ENTRY_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 403,
+        "message": "Comments are not allowed on a private entry"
+      }
+    },
+    {
+      "step": "24",
+      "title": "Bob reads his comment",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Comment retrieved successfully",
+        "json": {
+          "data._id": "<BOB_COMMENT_ID>",
+          "data.replyCount": 1
+        },
+        "exists": [
+          "data.author"
+        ],
+        "absent": [
+          "data.isHidden"
+        ]
+      }
+    },
+    {
+      "step": "25",
+      "title": "Alice reads Bob's comment and sees the moderation flag",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data._id": "<BOB_COMMENT_ID>",
+          "data.isHidden": false
+        },
+        "exists": [
+          "data.isHidden"
+        ]
+      }
+    },
+    {
+      "step": "26",
+      "title": "Alice reads Carol's reply",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/comments/<CAROL_REPLY_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data._id": "<CAROL_REPLY_ID>",
+          "data.isHidden": false,
+          "data.hiddenByParent": false
+        },
+        "exists": [
+          "data.isHidden",
+          "data.hiddenByParent"
+        ],
+        "absent": [
+          "data.replyCount"
+        ]
+      }
+    },
+    {
+      "step": "27",
+      "title": "A missing comment is not found",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<MISSING_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Comment does not exist"
+      }
+    },
+    {
+      "step": "28",
+      "title": "Bob lists replies",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<BOB_COMMENT_ID>/replies?page=1&limit=20",
+      "expect": {
+        "status": 200,
+        "message": "Replies retrieved successfully",
+        "has": {
+          "data": {
+            "_id": "<CAROL_REPLY_ID>",
+            "parentId": "<BOB_COMMENT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "29",
+      "title": "A reply has no reply thread of its own",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<CAROL_REPLY_ID>/replies",
+      "expect": {
+        "status": 400,
+        "message": "This comment is a reply and does not have its own reply thread"
+      }
+    },
+    {
+      "step": "30",
+      "title": "Bob cannot reply to a reply",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments/<CAROL_REPLY_ID>/replies",
+      "body": {
+        "text": "Reply to a reply"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Replies can only be added to the original comment"
+      }
+    },
+    {
+      "step": "31",
+      "title": "A journal id in a reply body is ignored",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+      "body": {
+        "text": "   ",
+        "journalId": "<PUBLIC_JOURNAL_ID>"
+      },
+      "expect": {
+        "status": 400,
+        "message": "text is required"
+      }
+    },
+    {
+      "step": "32",
+      "title": "Bob edits his comment",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": "Great journal so far! (edited)"
+      },
+      "expect": {
+        "status": 200,
+        "message": "Your comment was updated",
+        "json": {
+          "data.text": "Great journal so far! (edited)"
+        }
+      }
+    },
+    {
+      "step": "33",
+      "title": "The same text is not an edit",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": "Great journal so far! (edited)"
+      },
+      "expect": {
+        "status": 400,
+        "message": "No changes were made to this comment"
+      }
+    },
+    {
+      "step": "34",
+      "title": "Carol cannot edit Bob's comment",
+      "as": "Carol",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": "Carol edits Bob"
+      },
+      "expect": {
+        "status": 403,
+        "message": "You can only edit your own comment"
+      }
+    },
+    {
+      "step": "35",
+      "title": "Alice cannot edit Bob's text",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": "Author edits Bob"
+      },
+      "expect": {
+        "status": 403,
+        "message": "You can only edit your own comment"
+      }
+    },
+    {
+      "step": "36",
+      "title": "Bob cannot hide a comment through the edit route",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "isHidden": true
+      },
+      "expect": {
+        "status": 400,
+        "message": "text is required"
+      }
+    },
+    {
+      "step": "37",
+      "title": "Alice hides Dave's comment",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+      "body": {
+        "isHidden": true
+      },
+      "expect": {
+        "status": 200,
+        "message": "This comment and its replies are now hidden from readers",
+        "json": {
+          "data.isHidden": true
+        }
+      }
+    },
+    {
+      "step": "38",
+      "title": "Hiding it again changes nothing",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+      "body": {
+        "isHidden": true
+      },
+      "expect": {
+        "status": 400,
+        "message": "No changes were made to this comment"
+      }
+    },
+    {
+      "step": "39",
+      "title": "Bob cannot hide a comment",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/hide/<BOB_COMMENT_ID>",
+      "body": {
+        "isHidden": true
+      },
+      "expect": {
+        "status": 403,
+        "message": "Only the journal author can change comment visibility"
+      }
+    },
+    {
+      "step": "40",
+      "title": "A non-boolean hide value is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/comments/hide/<BOB_COMMENT_ID>",
+      "body": {
+        "isHidden": "yes"
+      },
+      "expect": {
+        "status": 400,
+        "message": "isHidden must be a boolean"
+      }
+    },
+    {
+      "step": "41",
+      "title": "Alice shows Dave's comment again",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/comments/hide/<DAVE_COMMENT_ID>",
+      "body": {
+        "isHidden": false
+      },
+      "expect": {
+        "status": 200,
+        "message": "This comment is visible to readers again",
+        "json": {
+          "data.isHidden": false
+        }
+      }
+    },
+    {
+      "step": "42",
+      "title": "Alice cannot delete Bob's comment",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "expect": {
+        "status": 403,
+        "message": "Only the comment author can delete this comment."
+      }
+    },
+    {
+      "step": "43a",
+      "title": "GET /<BAD_ID>/replies -> 400",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<BAD_ID>/replies",
+      "expect": {
+        "status": 400,
+        "message": "Invalid Comment ID"
+      }
+    },
+    {
+      "step": "43b",
+      "title": "POST /<BAD_ID>/replies -> 400",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments/<BAD_ID>/replies",
+      "body": {
+        "text": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid Comment ID"
+      }
+    },
+    {
+      "step": "43c",
+      "title": "PATCH /<BAD_ID> -> 400",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BAD_ID>",
+      "body": {
+        "text": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid Comment ID"
+      }
+    },
+    {
+      "step": "43d",
+      "title": "PATCH /hide/<BAD_ID> -> 400",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/hide/<BAD_ID>",
+      "body": {
+        "isHidden": true
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid Comment ID"
+      }
+    },
+    {
+      "step": "43e",
+      "title": "DELETE /<BAD_ID> -> 400",
+      "as": "Bob",
+      "method": "DELETE",
+      "path": "/api/comments/<BAD_ID>",
+      "expect": {
+        "status": 400,
+        "message": "Invalid Comment ID"
+      }
+    },
+    {
+      "step": "43f",
+      "title": "GET /<MISSING_ID>/replies -> 404",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<MISSING_ID>/replies",
+      "expect": {
+        "status": 404,
+        "message": "Comment does not exist"
+      }
+    },
+    {
+      "step": "43g",
+      "title": "POST /<MISSING_ID>/replies -> 404",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments/<MISSING_ID>/replies",
+      "body": {
+        "text": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Comment does not exist"
+      }
+    },
+    {
+      "step": "43h",
+      "title": "PATCH /<MISSING_ID> -> 404",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<MISSING_ID>",
+      "body": {
+        "text": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Comment does not exist"
+      }
+    },
+    {
+      "step": "43i",
+      "title": "PATCH /hide/<MISSING_ID> -> 404",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/hide/<MISSING_ID>",
+      "body": {
+        "isHidden": true
+      },
+      "expect": {
+        "status": 404,
+        "message": "Comment does not exist"
+      }
+    },
+    {
+      "step": "43j",
+      "title": "DELETE /<MISSING_ID> -> 404",
+      "as": "Bob",
+      "method": "DELETE",
+      "path": "/api/comments/<MISSING_ID>",
+      "expect": {
+        "status": 404,
+        "message": "Comment does not exist"
+      }
+    },
+    {
+      "step": "44a",
+      "title": "PATCH /<BOB_COMMENT_ID> with a bad body",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": "   "
+      },
+      "expect": {
+        "status": 400,
+        "message": "text is required"
+      }
+    },
+    {
+      "step": "44b",
+      "title": "PATCH /<BOB_COMMENT_ID> with a bad body",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": 5
+      },
+      "expect": {
+        "status": 400,
+        "message": "text must be a string"
+      }
+    },
+    {
+      "step": "44c",
+      "title": "PATCH /<BOB_COMMENT_ID> with a bad body",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": "{{repeat:a:2001}}"
+      },
+      "expect": {
+        "status": 400,
+        "message": "text cannot exceed 2000 characters"
+      }
+    },
+    {
+      "step": "44d",
+      "title": "PATCH /<BOB_COMMENT_ID> with a bad body",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": {
+        "text": "   ",
+        "journalId": "<PUBLIC_JOURNAL_ID>"
+      },
+      "expect": {
+        "status": 400,
+        "message": "text is required"
+      }
+    },
+    {
+      "step": "44e",
+      "title": "PATCH /<BOB_COMMENT_ID> with a bad body",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/comments/<BOB_COMMENT_ID>",
+      "body": [],
+      "expect": {
+        "status": 400,
+        "message": "Request body must be an object"
+      }
+    },
+    {
+      "step": "44f",
+      "title": "POST /<BOB_COMMENT_ID>/replies with a bad body",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+      "body": {
+        "text": ""
+      },
+      "expect": {
+        "status": 400,
+        "message": "text is required"
+      }
+    },
+    {
+      "step": "44g",
+      "title": "POST /<BOB_COMMENT_ID>/replies with a bad body",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+      "body": [],
+      "expect": {
+        "status": 400,
+        "message": "Request body must be an object"
+      }
+    },
+    {
+      "step": "45a",
+      "title": "A new comment needs one valid target",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": [],
+      "expect": {
+        "status": 400,
+        "message": "Request body must be an object"
+      }
+    },
+    {
+      "step": "45b",
+      "title": "A new comment needs one valid target",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "text": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "journalId or entryId is required"
+      }
+    },
+    {
+      "step": "45c",
+      "title": "A new comment needs one valid target",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<PUBLIC_JOURNAL_ID>",
+        "entryId": "<PUBLIC_ENTRY_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Send journalId or entryId, not both"
+      }
+    },
+    {
+      "step": "45d",
+      "title": "A new comment needs one valid target",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<BAD_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid journalId"
+      }
+    },
+    {
+      "step": "45e",
+      "title": "A new comment needs one valid target",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "entryId": "<BAD_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid entryId"
+      }
+    },
+    {
+      "step": "45f",
+      "title": "A new comment needs one valid target",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<MISSING_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "45g",
+      "title": "A new comment needs one valid target",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "entryId": "<MISSING_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Entry does not exist"
+      }
+    },
+    {
+      "step": "46a",
+      "title": "Bad page or limit is fixed: ?journalId=<PUBLIC_JOURNAL_ID>&page=0",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&page=0",
+      "expect": {
+        "status": 200,
+        "json": {
+          "pagination.page": 1
+        }
+      }
+    },
+    {
+      "step": "46b",
+      "title": "Bad page or limit is fixed: ?journalId=<PUBLIC_JOURNAL_ID>&limit=51",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=51",
+      "expect": {
+        "status": 200,
+        "json": {
+          "pagination.limit": 50
+        }
+      }
+    },
+    {
+      "step": "46c",
+      "title": "Bad page or limit is fixed: /<BOB_COMMENT_ID>/replies?page=0",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<BOB_COMMENT_ID>/replies?page=0",
+      "expect": {
+        "status": 200,
+        "json": {
+          "pagination.page": 1
+        }
+      }
+    },
+    {
+      "step": "46d",
+      "title": "Bad page or limit is fixed: /<BOB_COMMENT_ID>/replies?foo=1",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/comments/<BOB_COMMENT_ID>/replies?foo=1",
+      "expect": {
+        "status": 200,
+        "message": "Replies retrieved successfully",
+        "has": {
+          "data": {
+            "_id": "<CAROL_REPLY_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "47a",
+      "title": "Dave cannot start a comment (404)",
+      "as": "Dave",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<FRIENDS_JOURNAL_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "47b",
+      "title": "Dave cannot start a comment (403)",
+      "as": "Dave",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<SELECTED_JOURNAL_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 403,
+        "message": "Comments are available after you receive access to this journal"
+      }
+    },
+    {
+      "step": "47c",
+      "title": "Dave cannot start a comment (403)",
+      "as": "Dave",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "entryId": "<SELECTED_JOURNAL_ENTRY_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 403,
+        "message": "Entries are hidden for this journal"
+      }
+    },
+    {
+      "step": "47d",
+      "title": "Dave cannot start a comment (403)",
+      "as": "Dave",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "journalId": "<SUBSCRIBED_JOURNAL_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 403,
+        "message": "Comments are available after you receive access to this journal"
+      }
+    },
+    {
+      "step": "47e",
+      "title": "Bob cannot start a comment (404)",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "entryId": "<FRIENDS_ENTRY_ID>",
+        "text": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Entry does not exist"
+      }
+    },
+    {
+      "step": "48",
+      "title": "Carol comments on a friends-only entry",
+      "as": "Carol",
+      "method": "POST",
+      "path": "/api/comments",
+      "body": {
+        "entryId": "<FRIENDS_ENTRY_ID>",
+        "text": "Friend comment"
+      },
+      "expect": {
+        "status": 201,
+        "message": "Your comment was added",
+        "exists": [
+          "data._id"
+        ]
+      },
+      "save": {
+        "FRIEND_ENTRY_COMMENT_ID": "data._id"
+      }
+    },
+    {
+      "step": "48b",
+      "title": "Carol deletes the friends-only entry comment",
+      "as": "Carol",
+      "method": "DELETE",
+      "path": "/api/comments/<FRIEND_ENTRY_COMMENT_ID>",
+      "expect": {
+        "status": 200,
+        "message": "Your comment was deleted",
+        "json": {
+          "data.deletedCount": 1
+        }
+      }
+    }
+  ],
+  "notes": [
+    "Steps 0a, 0b, 1a, 2a, 2b, 4a, 5a and 5b are not in the document. They read the journal and entry commentCount (GET /api/journals/<id> and GET /api/entries/<id>) to check the count rules of steps 1, 2, 4 and 5.",
+    "Step 17 does not check the oldest-first order, because the public journal can hold comments from other users."
+  ]
+}

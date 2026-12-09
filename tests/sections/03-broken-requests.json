@@ -1,0 +1,324 @@
+{
+    "section": 3,
+    "title": "Broken requests",
+    "steps": [
+        {
+            "step": "1",
+            "title": "A request with no token is rejected",
+            "as": "Logged out",
+            "method": "GET",
+            "path": "/api/journals",
+            "expect": {
+                "status": 401,
+                "message": "Token not provided!"
+            }
+        },
+        {
+            "step": "2",
+            "title": "A bad token is rejected",
+            "as": "Logged out",
+            "method": "GET",
+            "path": "/api/journals",
+            "cookie": "token=abc.def.ghi",
+            "expect": {
+                "status": 401,
+                "message": "Invalid Token!"
+            }
+        },
+        {
+            "step": "3",
+            "title": "Broken JSON is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "rawBody": "{\"title\":",
+            "expect": {
+                "status": 400,
+                "message": "Request body must be valid JSON"
+            }
+        },
+        {
+            "step": "4",
+            "title": "A body over 1 MB is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": {
+                "title": "{{repeat:a:1100000}}"
+            },
+            "note": "The body is about 1.1 MB, over the 1mb limit of express.json.",
+            "expect": {
+                "status": 413,
+                "message": "Request body is too large"
+            }
+        },
+        {
+            "step": "5",
+            "title": "An unknown route is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/does-not-exist",
+            "expect": {
+                "status": 404,
+                "message": "Route not found: /api/does-not-exist"
+            }
+        },
+        {
+            "step": "6",
+            "title": "A journal id that is not an id is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Journal ID"
+            }
+        },
+        {
+            "step": "7",
+            "title": "A journal id that does not exist is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "8a",
+            "title": "GET /api/journals/<BAD_ID>/entries is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<BAD_ID>/entries",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Journal ID"
+            }
+        },
+        {
+            "step": "8b",
+            "title": "GET /api/journals/<BAD_ID>/chapters is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<BAD_ID>/chapters",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Journal ID"
+            }
+        },
+        {
+            "step": "8c",
+            "title": "DELETE /api/journals/<MISSING_ID>/chapters/<BAD_ID> is a malformed id",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<MISSING_ID>/chapters/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Chapter ID"
+            }
+        },
+        {
+            "step": "8d",
+            "title": "PATCH /api/journals/<MISSING_ID>/followers/<BAD_ID> is a malformed id",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<MISSING_ID>/followers/<BAD_ID>",
+            "body": {
+                "status": "active"
+            },
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "8e",
+            "title": "GET /api/entries/<BAD_ID> is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/entries/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Entry ID"
+            }
+        },
+        {
+            "step": "8f",
+            "title": "GET /api/comments/<BAD_ID> is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Comment ID"
+            }
+        },
+        {
+            "step": "8g",
+            "title": "GET /api/users/<BAD_ID>/journals is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/users/<BAD_ID>/journals",
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "8h",
+            "title": "POST /api/requests/<BAD_ID>/interested is a malformed id",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<BAD_ID>/interested",
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "8i",
+            "title": "GET /api/connections/status/<BAD_ID> is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/status/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "8j",
+            "title": "GET /api/chats/<BAD_ID> is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/chats/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "8k",
+            "title": "GET /api/authors/<BAD_ID>/subscription is a malformed id",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/authors/<BAD_ID>/subscription",
+            "expect": {
+                "status": 400,
+                "message": "Invalid User ID"
+            }
+        },
+        {
+            "step": "9a",
+            "title": "GET /api/journals/<MISSING_ID>/entries does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<MISSING_ID>/entries",
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "9b",
+            "title": "GET /api/journals/<MISSING_ID>/chapters does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<MISSING_ID>/chapters",
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "9c",
+            "title": "GET /api/journals/<MISSING_ID>/followers does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<MISSING_ID>/followers",
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "9d",
+            "title": "DELETE /api/journals/<MISSING_ID>/chapters/<MISSING_ID> does not exist",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<MISSING_ID>/chapters/<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "9e",
+            "title": "GET /api/entries/<MISSING_ID> does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/entries/<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Entry does not exist"
+            }
+        },
+        {
+            "step": "9f",
+            "title": "GET /api/comments/<MISSING_ID> does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Comment does not exist"
+            }
+        },
+        {
+            "step": "9g",
+            "title": "GET /api/users/<MISSING_ID>/journals does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/users/<MISSING_ID>/journals",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "9h",
+            "title": "GET /api/connections/status/<MISSING_ID> does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/status/<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "9i",
+            "title": "GET /api/authors/<MISSING_ID>/subscription does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/authors/<MISSING_ID>/subscription",
+            "expect": {
+                "status": 404,
+                "message": "User not found!"
+            }
+        },
+        {
+            "step": "9j",
+            "title": "GET /api/chats/<MISSING_ID> does not exist",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/chats/<MISSING_ID>",
+            "note": "Chat history does not need the account to exist.",
+            "expect": {
+                "status": 404,
+                "message": "No messages found!"
+            }
+        }
+    ]
+}

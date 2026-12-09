@@ -1,0 +1,381 @@
+{
+    "section": 21,
+    "title": "Likes, saves, and the library",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob likes the public milestone",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 201, "message": "You liked 'First public milestone'", "json": { "data.likeCount": 1 } }
+        },
+        {
+            "step": "2",
+            "title": "Bob cannot like it again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 409, "message": "You have already liked 'First public milestone'" }
+        },
+        {
+            "step": "3",
+            "title": "Carol likes the same entry",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 201, "json": { "data.likeCount": 2 } }
+        },
+        {
+            "step": "4",
+            "title": "Bob removes his like",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 200, "message": "You removed your like from 'First public milestone'", "json": { "data.likeCount": 1 } }
+        },
+        {
+            "step": "5",
+            "title": "Bob cannot remove a like he does not have",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 404, "message": "You have not liked 'First public milestone'" }
+        },
+        {
+            "step": "6",
+            "title": "Alice cannot like her own entry",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 403, "message": "You cannot like or save your own entry" }
+        },
+        {
+            "step": "7",
+            "title": "Bob cannot like an entry he cannot read",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>/like",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "8",
+            "title": "Dave cannot like an entry on a journal he only previews",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/entries/<SELECTED_JOURNAL_ENTRY_ID>/like",
+            "expect": { "status": 403, "message": "Entries are hidden for this journal" }
+        },
+        {
+            "step": "9",
+            "title": "Bob saves the public milestone",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 201, "message": "You saved 'First public milestone'", "json": { "data.bookmarkCount": 1 }, "absent": ["data.likeCount"] }
+        },
+        {
+            "step": "10",
+            "title": "Bob cannot save it again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 409, "message": "You have already saved 'First public milestone'" }
+        },
+        {
+            "step": "11",
+            "title": "Bob opens the journals he follows",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?page=1&limit=12",
+            "expect": {
+                "status": 200,
+                "message": "Journals you follow",
+                "json": { "hiddenCount": 0, "pagination.page": 1, "pagination.limit": 12 },
+                "has": { "data": { "_id": "<PUBLIC_JOURNAL_ID>" } },
+                "exists": ["data.0.author", "data.0.followedAt"],
+                "absent": ["data.0.pinned"]
+            }
+        },
+        {
+            "step": "12",
+            "title": "Bob filters followed journals by status",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?status=active",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<PUBLIC_JOURNAL_ID>", "status": "active" } },
+                "hasNo": { "data": [ { "status": "paused" }, { "status": "completed" }, { "status": "archived" } ] }
+            }
+        },
+        {
+            "step": "13",
+            "title": "A status with no matches returns an empty list",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?status=archived",
+            "expect": { "status": 200, "message": "No followed journals match this status", "length": { "data": 0 } }
+        },
+        {
+            "step": "14",
+            "title": "A bad library status is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?status=wrong",
+            "expect": { "status": 400, "message": "Invalid journal status" }
+        },
+        {
+            "step": "15",
+            "title": "The journal library ignores an entry type",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?type=milestone",
+            "expect": { "status": 200, "message": "Journals you follow", "has": { "data": { "_id": "<PUBLIC_JOURNAL_ID>" } } }
+        },
+        {
+            "step": "16",
+            "title": "Dave follows nothing",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/library/journals",
+            "expect": { "status": 200, "message": "You are not following any journals", "length": { "data": 0 } }
+        },
+        {
+            "step": "17",
+            "title": "Bob opens his saved entries",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?page=1&limit=12",
+            "expect": {
+                "status": 200,
+                "message": "Saved entries",
+                "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>", "journal._id": "<PUBLIC_JOURNAL_ID>" } },
+                "exists": ["data.0.journal", "data.0.savedAt"],
+                "absent": ["data.0.body"]
+            }
+        },
+        {
+            "step": "18",
+            "title": "Bob filters saves by type",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?type=milestone",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>", "type": "milestone" } },
+                "hasNo": { "data": [ { "type": "journal" }, { "type": "decision" }, { "type": "failure" }, { "type": "lesson" }, { "type": "launch" } ] }
+            }
+        },
+        {
+            "step": "19",
+            "title": "A type with no matches returns an empty list",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?type=launch",
+            "expect": { "status": 200, "message": "No saved entries match this type", "length": { "data": 0 } }
+        },
+        {
+            "step": "20",
+            "title": "A bad entry type is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?type=poem",
+            "expect": { "status": 400, "message": "Invalid entry type" }
+        },
+        {
+            "step": "21",
+            "title": "The bookmark list ignores a journal status",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?status=active",
+            "expect": { "status": 200, "message": "Saved entries", "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>" } } }
+        },
+        {
+            "step": "22",
+            "title": "Bob removes the save",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 200, "message": "You removed 'First public milestone' from your saved entries", "json": { "data.bookmarkCount": 0 } }
+        },
+        {
+            "step": "23",
+            "title": "Bob cannot remove a save he does not have",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 404, "message": "You have not saved 'First public milestone'" }
+        },
+        {
+            "step": "24",
+            "title": "Dave has no saves",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/library/bookmarks",
+            "expect": { "status": 200, "message": "You have not saved any entries", "length": { "data": 0 } }
+        },
+        {
+            "step": "25a",
+            "title": "Like with an id that is not an id",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<BAD_ID>/like",
+            "expect": { "status": 400, "message": "Invalid Entry ID" }
+        },
+        {
+            "step": "25b",
+            "title": "Like an entry that does not exist",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<MISSING_ID>/like",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "25c",
+            "title": "Remove a like from an entry that does not exist",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<MISSING_ID>/like",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "25d",
+            "title": "Save an entry that does not exist",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<MISSING_ID>/save",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "25e",
+            "title": "Remove a save from an entry that does not exist",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<MISSING_ID>/save",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "25f",
+            "title": "A like body is not read",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<MISSING_ID>/like",
+            "body": { "x": 1 },
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "25g",
+            "title": "A save body that is a list is not read",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<MISSING_ID>/save",
+            "body": [],
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "26a",
+            "title": "Alice cannot remove a like on her own entry",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 403, "message": "You cannot like or save your own entry" }
+        },
+        {
+            "step": "26b",
+            "title": "Alice cannot save her own entry",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 403, "message": "You cannot like or save your own entry" }
+        },
+        {
+            "step": "26c",
+            "title": "Alice cannot remove a save on her own entry",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": { "status": 403, "message": "You cannot like or save your own entry" }
+        },
+        {
+            "step": "27a",
+            "title": "Dave cannot like an entry of a subscribed journal he has not paid for",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/entries/<SUBSCRIBED_JOURNAL_ENTRY_ID>/like",
+            "expect": { "status": 403, "message": "Entries are hidden for this journal" }
+        },
+        {
+            "step": "27b",
+            "title": "Dave cannot save an entry of a subscribed journal he has not paid for",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/entries/<SUBSCRIBED_JOURNAL_ENTRY_ID>/save",
+            "expect": { "status": 403, "message": "Entries are hidden for this journal" }
+        },
+        {
+            "step": "28a",
+            "title": "A friend likes a friends-only entry",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>/like",
+            "expect": { "status": 201, "messageMatches": "^You liked '.+'$" }
+        },
+        {
+            "step": "28b",
+            "title": "Carol removes the like",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>/like",
+            "expect": { "status": 200, "messageMatches": "^You removed your like from '.+'$" }
+        },
+        {
+            "step": "29a",
+            "title": "Followed journals: a page of 0 becomes 1",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?page=0",
+            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+        },
+        {
+            "step": "29b",
+            "title": "Followed journals: a limit of 51 becomes 50",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=51",
+            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+        },
+        {
+            "step": "29c",
+            "title": "Followed journals: an unknown query field is ignored",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?foo=bar",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "29d",
+            "title": "Saved entries: a page of 0 becomes 1",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?page=0",
+            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+        },
+        {
+            "step": "29e",
+            "title": "Saved entries: a limit of 51 becomes 50",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=51",
+            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+        },
+        {
+            "step": "29f",
+            "title": "Saved entries: an unknown query field is ignored",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?foo=bar",
+            "expect": { "status": 200 }
+        }
+    ]
+}

@@ -1,0 +1,269 @@
+{
+    "section": 11,
+    "title": "Journal create failures",
+    "steps": [
+        {
+            "step": "1",
+            "title": "A journal with no visibility becomes private",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Default visibility", "about": "No visibility sent", "category": "Test" },
+            "expect": { "status": 201, "json": { "data.visibility": "private", "data.commentsAllowed": false } }
+        },
+        {
+            "step": "2",
+            "title": "A private journal cannot allow comments",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Bad", "about": "x", "category": "x", "visibility": "private", "commentsAllowed": true },
+            "expect": { "status": 400, "message": "Comments are not allowed when visibility is private" }
+        },
+        {
+            "step": "3",
+            "title": "A journal with no about is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Only title" },
+            "expect": { "status": 400, "message": "about is required" }
+        },
+        {
+            "step": "4",
+            "title": "A blank title is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "   ", "about": "x", "category": "x" },
+            "expect": { "status": 400, "message": "title is required" }
+        },
+        {
+            "step": "5",
+            "title": "An unknown visibility is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "visibility": "secret" },
+            "expect": { "status": 400, "message": "Invalid visibility" }
+        },
+        {
+            "step": "6",
+            "title": "Progress over 100 is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "progress": 150 },
+            "expect": { "status": 400, "message": "progress must be between 0 and 100" }
+        },
+        {
+            "step": "7",
+            "title": "An extra field is ignored",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "authorId": "<BOB_ID>" },
+            "expect": { "status": 400, "message": "category is required" },
+            "note": "The unknown field authorId is ignored, so the only error is the missing category. Nothing is created."
+        },
+        {
+            "step": "8",
+            "title": "A cover that is not an image is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "cover": "not-an-image" },
+            "expect": { "status": 400, "message": "cover must be a base64-encoded PNG, JPEG, or WebP image" }
+        },
+        {
+            "step": "9",
+            "title": "An empty chapter name is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "chapters": ["Good", ""] },
+            "expect": { "status": 400, "message": "chapters[1] is required" }
+        },
+        {
+            "step": "10",
+            "title": "A title over 140 characters is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "{{repeat:a:141}}", "about": "x", "category": "x" },
+            "expect": { "status": 400, "message": "title cannot exceed 140 characters" }
+        },
+        {
+            "step": "11a",
+            "title": "An about over 500 characters is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "{{repeat:a:501}}", "category": "x" },
+            "expect": { "status": 400, "message": "about cannot exceed 500 characters" }
+        },
+        {
+            "step": "11b",
+            "title": "A missing category is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x" },
+            "expect": { "status": 400, "message": "category is required" }
+        },
+        {
+            "step": "11c",
+            "title": "A category over 30 characters is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "{{repeat:a:31}}" },
+            "expect": { "status": 400, "message": "category cannot exceed 30 characters" }
+        },
+        {
+            "step": "11d",
+            "title": "A title that is a number is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": 5, "about": "x", "category": "x" },
+            "expect": { "status": 400, "message": "title must be a string" }
+        },
+        {
+            "step": "11e",
+            "title": "An unknown status is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "status": "deleted" },
+            "expect": { "status": 400, "message": "Invalid status" }
+        },
+        {
+            "step": "11f",
+            "title": "A pinned value that is text is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "pinned": "yes" },
+            "expect": { "status": 400, "message": "pinned must be a boolean" }
+        },
+        {
+            "step": "11g",
+            "title": "A commentsAllowed value that is text is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "commentsAllowed": "no" },
+            "expect": { "status": 400, "message": "commentsAllowed must be a boolean" }
+        },
+        {
+            "step": "11h",
+            "title": "A negative order is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "order": -1 },
+            "expect": { "status": 400, "message": "order must be between 0 and 9007199254740991" }
+        },
+        {
+            "step": "11i",
+            "title": "A progress value that is text is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "progress": "50" },
+            "expect": { "status": 400, "message": "progress must be between 0 and 100" },
+            "note": "A number is required, not text."
+        },
+        {
+            "step": "11j",
+            "title": "Chapters that is not an array is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "chapters": "One" },
+            "expect": { "status": 400, "message": "chapters must be an array containing at most 100 titles" }
+        },
+        {
+            "step": "11k",
+            "title": "101 chapters are rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": {
+                "title": "x", "about": "x", "category": "x",
+                "chapters": ["t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t","t"]
+            },
+            "expect": { "status": 400, "message": "chapters must be an array containing at most 100 titles" }
+        },
+        {
+            "step": "11l",
+            "title": "A chapter that is a number is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "chapters": [1] },
+            "expect": { "status": 400, "message": "chapters[0] must be a string" }
+        },
+        {
+            "step": "11m",
+            "title": "A chapter name over 120 characters is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "chapters": ["{{repeat:a:121}}"] },
+            "expect": { "status": 400, "message": "chapters[0] cannot exceed 120 characters" }
+        },
+        {
+            "step": "11n",
+            "title": "A cover that is a number is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "cover": 123 },
+            "expect": { "status": 400, "message": "cover must be an image" }
+        },
+        {
+            "step": "11o",
+            "title": "A cover that is too large is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "x", "about": "x", "category": "x", "cover": "data:image/png;base64,{{repeat:A:700001}}" },
+            "expect": { "status": 400, "message": "cover image is too large" }
+        },
+        {
+            "step": "11p",
+            "title": "A body that is an array is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": [],
+            "expect": { "status": 400, "message": "Request body must be an object" }
+        },
+        {
+            "step": "12",
+            "title": "A journal with every optional field is created",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Optional fields", "about": "Every optional field", "category": "Test", "status": "paused", "progress": 30, "pinned": false, "order": 5, "chapters": ["A", "B"] },
+            "expect": {
+                "status": 201,
+                "message": "Journal created successfully",
+                "json": {
+                    "data.visibility": "private",
+                    "data.commentsAllowed": false,
+                    "data.status": "paused",
+                    "data.progress": 30,
+                    "data.order": 5,
+                    "data.chapters.0.title": "A",
+                    "data.chapters.0.order": 1,
+                    "data.chapters.1.title": "B",
+                    "data.chapters.1.order": 2
+                },
+                "length": { "data.chapters": 2 }
+            }
+        }
+    ]
+}

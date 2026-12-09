@@ -1,0 +1,629 @@
+{
+    "section": 38,
+    "title": "Socket.IO",
+    "notes": [
+        "Events and payloads (from Barta-API/src/config/socket.js). The client connects with the token cookie. A refused connection fails with the error text EMPTY_TOKEN, INVALID_TOKEN or INVALID_CREDENTIAL.",
+        "joinRoom: no payload. The socket joins the room of its own user id and the room presence:<userId>. The server sends presence:update { uid, status:true, lastSeen } to the room presence:<userId>.",
+        "presence:subscribe { userIds: [id, ...] }: for each id that is an accepted friend with no block in either direction, the socket joins presence:<id> and the room gets presence:initial { uid, status, lastSeen }. A missing body, a userIds that is not a list, a null or bad id are ignored. Only the first 100 ids are read.",
+        "sendMessage { targetUserId, text }: needs an accepted connection, no block, and an existing target. Both users receive messageReceived { chatId, lastMessage { _id, senderId, text, isRead, createdAt, updatedAt }, receiver { _id, fullName, firstName, pfp, email, isUnknown }, connectionData { status, senderId, blockedByMe } }. receiver is the other person. An empty text, a bad id or a denied pair gives no event.",
+        "updateMsgSeen { stringChatId, stringMessageIds: [id, ...] }: the caller gets msgSeenSuccess { receiverId, msgReceiverId, stringChatId, stringMessageIds }. The other person gets the same event only while chatting is allowed. Nothing is sent when no message was changed.",
+        "typing { targetUserId, status: true|false }: the target gets typing { userId, status } when the pair could also chat. Anything else is ignored.",
+        "disconnect: when the last socket of a user closes, the room presence:<userId> gets presence:update { uid, status:false, lastSeen }.",
+        "Step 12 (Alice disconnects) is marked skip, as in the document: a socket that never sent joinRoom, or sent it more than once, can leave the online count wrong. The other steps send joinRoom exactly once per socket. No step sends joinRoom twice on one socket, because the document marks those cases Skip for now.",
+        "Not tested: that two first messages of a pair, sent at the same moment, land in one chat. The chat of Alice and Carol already exists in step 5, and no other pair of the test users can chat. The unique key on the chat covers it.",
+        "Not tested: that a message from a user with a pending, ignored or rejected connection is refused. Only the Dave and Alice case (no connection) and the block and self-message cases are tested.",
+        "Not tested: that messages of another chat are skipped by updateMsgSeen. The test users have one chat only.",
+        "Not tested: the chat screen hides 'is typing' on its own 3 seconds after the last typing with status:true. It is browser behaviour, not an API.",
+        "P1 to P6 at the end test the presence:subscribe rules from the introduction of the section."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "A connection with no cookie is refused",
+            "socket": {
+                "actions": [
+                    { "connect": "anon", "as": "Logged out", "expectRefused": "EMPTY_TOKEN" }
+                ]
+            }
+        },
+        {
+            "step": "2",
+            "title": "Alice joins her room",
+            "socket": {
+                "actions": [
+                    { "connect": "alice", "as": "Alice" },
+                    { "emit": "alice", "event": "joinRoom" }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "presence:update", "match": { "uid": "<ALICE_ID>" }, "json": { "status": true }, "exists": ["lastSeen"] }
+                ]
+            }
+        },
+        {
+            "step": "3",
+            "title": "Carol subscribes to Alice's presence",
+            "socket": {
+                "actions": [
+                    { "connect": "carol", "as": "Carol" },
+                    { "emit": "carol", "event": "joinRoom" },
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": ["<ALICE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" }, "json": { "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "4",
+            "title": "Dave does not receive Alice's presence",
+            "socket": {
+                "actions": [
+                    { "connect": "dave", "as": "Dave" },
+                    { "emit": "dave", "event": "presence:subscribe", "data": { "userIds": ["<ALICE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "dave", "event": "presence:initial", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "5",
+            "title": "Alice sends Carol a message",
+            "socket": {
+                "actions": [
+                    { "emit": "alice", "event": "sendMessage", "data": { "targetUserId": "<CAROL_ID>", "text": "Hello Carol" } }
+                ],
+                "expect": [
+                    {
+                        "client": "alice",
+                        "event": "messageReceived",
+                        "json": { "lastMessage.text": "Hello Carol", "lastMessage.senderId": "<ALICE_ID>", "lastMessage.isRead": false, "receiver._id": "<CAROL_ID>" },
+                        "exists": ["chatId", "lastMessage._id"],
+                        "save": { "CHAT_ID": "chatId", "MESSAGE_ID": "lastMessage._id" }
+                    },
+                    {
+                        "client": "carol",
+                        "event": "messageReceived",
+                        "json": { "chatId": "<CHAT_ID>", "lastMessage._id": "<MESSAGE_ID>", "lastMessage.text": "Hello Carol", "receiver._id": "<ALICE_ID>" }
+                    }
+                ]
+            }
+        },
+        {
+            "step": "6",
+            "title": "An empty message is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "alice", "event": "sendMessage", "data": { "targetUserId": "<CAROL_ID>", "text": "   " } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "messageReceived", "none": true },
+                    { "client": "carol", "event": "messageReceived", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "7",
+            "title": "Dave cannot message Alice",
+            "socket": {
+                "actions": [
+                    { "emit": "dave", "event": "sendMessage", "data": { "targetUserId": "<ALICE_ID>", "text": "Hi" } }
+                ],
+                "expect": [
+                    { "client": "dave", "event": "messageReceived", "none": true },
+                    { "client": "alice", "event": "messageReceived", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "8",
+            "title": "Carol marks the message read",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "msgSeenSuccess", "json": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_ID>"], "msgReceiverId": "<CAROL_ID>" } },
+                    { "client": "carol", "event": "msgSeenSuccess", "json": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_ID>"], "msgReceiverId": "<CAROL_ID>" } }
+                ]
+            }
+        },
+        {
+            "step": "8b",
+            "title": "The message has isRead true",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/chats/<ALICE_ID>",
+            "expect": { "status": 200, "message": "Messages", "has": { "data.messages": { "_id": "<MESSAGE_ID>", "isRead": true } } }
+        },
+        {
+            "step": "8c",
+            "title": "Dave sends the same read receipt: no event, Dave is not in the chat",
+            "socket": {
+                "actions": [
+                    { "emit": "dave", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "dave", "event": "msgSeenSuccess", "none": true },
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "8d",
+            "title": "Alice sends the same read receipt for her own message: no event",
+            "socket": {
+                "actions": [
+                    { "emit": "alice", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "8e",
+            "title": "Carol sends the same read receipt a second time: no event, already read",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "9",
+            "title": "Carol shows Alice that she is typing",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "typing", "data": { "targetUserId": "<ALICE_ID>", "status": true } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "typing", "json": { "userId": "<CAROL_ID>", "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "9b",
+            "title": "Dave's typing does not reach Alice, Dave is not her friend",
+            "socket": {
+                "actions": [
+                    { "emit": "dave", "event": "typing", "data": { "targetUserId": "<ALICE_ID>", "status": true } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "typing", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "9c",
+            "title": "A status that is not true or false is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "typing", "data": { "targetUserId": "<ALICE_ID>", "status": "yes" } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "typing", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "9d",
+            "title": "A bad target id is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "typing", "data": { "targetUserId": "bad", "status": true } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "typing", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "9e",
+            "title": "A missing target id is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "typing", "data": { "status": true } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "typing", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "10",
+            "title": "Alice blocks Carol",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<CAROL_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "10b",
+            "title": "Alice cannot message Carol after the block",
+            "socket": {
+                "actions": [
+                    { "emit": "alice", "event": "sendMessage", "data": { "targetUserId": "<CAROL_ID>", "text": "After block" } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "messageReceived", "none": true },
+                    { "client": "carol", "event": "messageReceived", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "10c",
+            "title": "Alice's typing does not reach Carol after the block",
+            "socket": {
+                "actions": [
+                    { "emit": "alice", "event": "typing", "data": { "targetUserId": "<CAROL_ID>", "status": true } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "typing", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "10d",
+            "title": "Carol's typing does not reach Alice after the block",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "typing", "data": { "targetUserId": "<ALICE_ID>", "status": true } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "typing", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "11",
+            "title": "Alice unblocks Carol",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<CAROL_ID>",
+            "expect": { "status": 200, "message": "User un-blocked successfully!" }
+        },
+        {
+            "step": "12",
+            "title": "Alice disconnects: Carol sees her go offline",
+            "skip": "Known bug in the document (Step 12): a socket that never sent joinRoom, or sent it more than once, can leave the online count wrong.",
+            "socket": {
+                "actions": [
+                    { "disconnect": "alice" }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": false }, "exists": ["lastSeen"] }
+                ]
+            }
+        },
+        {
+            "step": "13",
+            "title": "A bad read receipt is ignored",
+            "socket": {
+                "actions": [
+                    { "connect": "bob", "as": "Bob" },
+                    { "emit": "bob", "event": "updateMsgSeen", "data": { "stringChatId": "bad", "stringMessageIds": ["bad"] } }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "msgSeenSuccess", "none": true },
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "13b",
+            "title": "A read receipt with no body is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "bob", "event": "updateMsgSeen" }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "msgSeenSuccess", "none": true },
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "13c",
+            "title": "A read receipt whose stringMessageIds is not a list is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "bob", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": "<MESSAGE_ID>" } }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "msgSeenSuccess", "none": true },
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "13d",
+            "title": "A read receipt with an empty list is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "bob", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": [] } }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "msgSeenSuccess", "none": true },
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "13e",
+            "title": "A read receipt with something that is not an id in the list is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "bob", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_ID>", "bad"] } }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "msgSeenSuccess", "none": true },
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true },
+                    { "client": "carol", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "14",
+            "title": "A token that is not valid is refused",
+            "socket": {
+                "actions": [
+                    { "connect": "badtoken", "as": "Logged out", "cookie": "token=abc.def.ghi", "expectRefused": "INVALID_TOKEN" }
+                ]
+            }
+        },
+        {
+            "step": "15",
+            "title": "The token of a deleted account is refused",
+            "socket": {
+                "actions": [
+                    { "connect": "tina", "as": "Logged out", "cookie": "token=<TINA_TOKEN>", "expectRefused": "INVALID_CREDENTIAL" }
+                ]
+            }
+        },
+        {
+            "step": "16",
+            "title": "Alice cannot message herself",
+            "socket": {
+                "actions": [
+                    { "emit": "alice", "event": "sendMessage", "data": { "targetUserId": "<ALICE_ID>", "text": "Me" } }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "messageReceived", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "17",
+            "title": "Chat works again after the unblock",
+            "socket": {
+                "actions": [
+                    { "disconnect": "alice" },
+                    { "wait": 300 },
+                    { "connect": "alice", "as": "Alice" },
+                    { "emit": "alice", "event": "joinRoom" },
+                    { "emit": "alice", "event": "sendMessage", "data": { "targetUserId": "<CAROL_ID>", "text": "Back again" } }
+                ],
+                "expect": [
+                    {
+                        "client": "alice",
+                        "event": "messageReceived",
+                        "json": {
+                            "chatId": "<CHAT_ID>",
+                            "lastMessage.text": "Back again",
+                            "lastMessage.senderId": "<ALICE_ID>",
+                            "receiver._id": "<CAROL_ID>",
+                            "receiver.isUnknown": false,
+                            "connectionData.status": "accepted",
+                            "connectionData.blockedByMe": false
+                        },
+                        "exists": ["lastMessage._id", "receiver.fullName", "receiver.firstName", "receiver.email", "connectionData.senderId"],
+                        "save": { "MESSAGE_2_ID": "lastMessage._id" }
+                    },
+                    {
+                        "client": "carol",
+                        "event": "messageReceived",
+                        "json": {
+                            "chatId": "<CHAT_ID>",
+                            "lastMessage._id": "<MESSAGE_2_ID>",
+                            "lastMessage.text": "Back again",
+                            "receiver._id": "<ALICE_ID>",
+                            "receiver.isUnknown": false,
+                            "connectionData.status": "accepted",
+                            "connectionData.blockedByMe": false
+                        },
+                        "exists": ["receiver.fullName", "receiver.firstName", "receiver.email", "connectionData.senderId"]
+                    }
+                ]
+            }
+        },
+        {
+            "step": "17b",
+            "title": "Carol's unread count for this chat is 1",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/chats",
+            "expect": { "status": 200, "message": "Existing Chats", "has": { "data": { "_id": "<CHAT_ID>", "unreadCount": 1 } } }
+        },
+        {
+            "step": "18",
+            "title": "Alice blocks Carol",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<CAROL_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "18b",
+            "title": "While the block is in place, Carol gets no presence:initial for Alice",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": ["<ALICE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "18c",
+            "title": "After a block the reader still marks the message read, the blocker is not told",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "updateMsgSeen", "data": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_2_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "msgSeenSuccess", "json": { "stringChatId": "<CHAT_ID>", "stringMessageIds": ["<MESSAGE_2_ID>"], "msgReceiverId": "<CAROL_ID>" } },
+                    { "client": "alice", "event": "msgSeenSuccess", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "18c2",
+            "title": "Carol's message is marked read although she is blocked",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/chats/<ALICE_ID>",
+            "expect": { "status": 200, "has": { "data.messages": { "_id": "<MESSAGE_2_ID>", "isRead": true } } }
+        },
+        {
+            "step": "18d",
+            "title": "Alice unblocks Carol",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<CAROL_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "18e",
+            "title": "After the unblock, only the new subscribe returns presence:initial for Alice",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": ["<ALICE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" }, "json": { "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "P1",
+            "title": "presence:subscribe with no body is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "presence:subscribe" }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "P2",
+            "title": "presence:subscribe with userIds that is not a list is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": "<ALICE_ID>" } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "P3",
+            "title": "presence:subscribe with a null entry is ignored",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": [null] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "P4",
+            "title": "A bad id in the list is skipped, the good id still works",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": ["bad", "<ALICE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" }, "json": { "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "P5",
+            "title": "A list longer than 100 uses the first 100 ids: Alice is the 101st, so no event",
+            "socket": {
+                "actions": [
+                    {
+                        "emit": "carol",
+                        "event": "presence:subscribe",
+                        "data": {
+                            "userIds": [
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "<ALICE_ID>"
+                            ]
+                        }
+                    }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "P6",
+            "title": "A list of exactly 100 ids still reads Alice as the 100th",
+            "socket": {
+                "actions": [
+                    {
+                        "emit": "carol",
+                        "event": "presence:subscribe",
+                        "data": {
+                            "userIds": [
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x","x",
+                                "x","x","x","x","x","x","x","x","x",
+                                "<ALICE_ID>",
+                                "x"
+                            ]
+                        }
+                    }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" }, "json": { "status": true } }
+                ]
+            }
+        }
+    ]
+}

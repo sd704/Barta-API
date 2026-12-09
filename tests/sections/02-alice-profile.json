@@ -1,0 +1,345 @@
+{
+    "section": 2,
+    "title": "Alice's profile",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice reads her own profile",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/users",
+            "expect": {
+                "status": 200,
+                "message": "Loggedin user data",
+                "json": { "data._id": "<ALICE_ID>", "data.firstName": "Alice", "data.lastName": "Author" },
+                "absent": ["data.password"]
+            }
+        },
+        {
+            "step": "2",
+            "title": "Alice updates her profile",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "about": "Writes journals", "age": 28, "gender": "female" },
+            "expect": {
+                "status": 200,
+                "message": "User data updated successfully",
+                "json": { "updatedFields": { "about": "Writes journals", "age": 28, "gender": "female" } }
+            },
+            "note": "updatedFields lists those 3 fields."
+        },
+        {
+            "step": "3",
+            "title": "A name change sends the new fullName",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "firstName": "  Alicia " },
+            "expect": {
+                "status": 200,
+                "json": {
+                    "updatedFields": { "firstName": "Alicia", "fullName": "Alicia Author" },
+                    "data.fullName": "Alicia Author"
+                }
+            }
+        },
+        {
+            "step": "3b",
+            "title": "Alice's first name is put back",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "firstName": "Alice" },
+            "expect": {
+                "status": 200,
+                "json": { "updatedFields.fullName": "Alice Author", "updatedFields.firstName": "Alice" }
+            }
+        },
+        {
+            "step": "4",
+            "title": "The same about text is not an update",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "about": "Writes journals" },
+            "expect": { "status": 400, "message": "No valid fields provided to update" }
+        },
+        {
+            "step": "5",
+            "title": "Email and password cannot be changed here",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "email": "new@example.com", "password": "New1!pass" },
+            "expect": { "status": 400, "message": "No valid fields provided to update" }
+        },
+        {
+            "step": "6",
+            "title": "A profile update with no body is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "expect": { "status": 400, "message": "Request body must be an object" }
+        },
+        {
+            "step": "7",
+            "title": "Create a throwaway account",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Tina", "lastName": "Temp", "email": "tina.api.test.<RUN>@example.com", "password": "TinaTemp1!" },
+            "expect": { "status": 201, "message": "User data saved successfully" }
+        },
+        {
+            "step": "8",
+            "title": "Log in as Tina",
+            "as": "Tina",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "tina.api.test.<RUN>@example.com", "password": "TinaTemp1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Tina",
+            "saveToken": "TINA_TOKEN"
+        },
+        {
+            "step": "9",
+            "title": "Tina deletes her account",
+            "as": "Tina",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200, "message": "User deleted successfully" },
+            "storeCookieAs": "Tina",
+            "note": "The cookie is cleared. Tina owns nothing, so only the 200 is checked here. Section 41 checks the full cleanup."
+        },
+        {
+            "step": "10",
+            "title": "Tina's old token no longer works",
+            "as": "Logged out",
+            "method": "GET",
+            "path": "/api/users",
+            "cookie": "token=<TINA_TOKEN>",
+            "expect": { "status": 401, "message": "Invalid Credential!" },
+            "note": "The token from Step 8."
+        },
+        {
+            "step": "11",
+            "title": "An about over 60 characters is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "about": "{{repeat:a:61}}" },
+            "expect": { "status": 400, "message": "about cannot exceed 60 characters" }
+        },
+        {
+            "step": "11b",
+            "title": "Alice's about is still the old text",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/users",
+            "expect": { "status": 200, "json": { "data.about": "Writes journals" } }
+        },
+        {
+            "step": "12",
+            "title": "A description over 200 characters is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "description": "{{repeat:a:201}}" },
+            "expect": { "status": 400, "message": "description cannot exceed 200 characters" }
+        },
+        {
+            "step": "13",
+            "title": "A null first name is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "firstName": null },
+            "expect": { "status": 400, "message": "firstName is required" }
+        },
+        {
+            "step": "13b",
+            "title": "A null last name is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "lastName": null },
+            "expect": { "status": 400, "message": "lastName is required" }
+        },
+        {
+            "step": "14",
+            "title": "An age that is not a number is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "age": "28" },
+            "expect": { "status": 400, "message": "age must be a number" }
+        },
+        {
+            "step": "15",
+            "title": "Null clears about",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "about": null },
+            "expect": {
+                "status": 200,
+                "message": "User data updated successfully",
+                "json": { "updatedFields": { "about": null } }
+            }
+        },
+        {
+            "step": "15b",
+            "title": "About is put back",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "about": "Writes journals" },
+            "expect": { "status": 200, "json": { "updatedFields.about": "Writes journals" } }
+        },
+        {
+            "step": "15c",
+            "title": "A description is set",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "description": "Temporary description" },
+            "expect": { "status": 200, "json": { "updatedFields": { "description": "Temporary description" } } },
+            "note": "Set so the null in the next step has something to clear."
+        },
+        {
+            "step": "15d",
+            "title": "Null clears description",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "description": null },
+            "expect": { "status": 200, "message": "User data updated successfully", "json": { "updatedFields": { "description": null } } }
+        },
+        {
+            "step": "15e",
+            "title": "Null clears age",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "age": null },
+            "expect": { "status": 200, "message": "User data updated successfully", "json": { "updatedFields": { "age": null } } }
+        },
+        {
+            "step": "15f",
+            "title": "Age is put back",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "age": 28 },
+            "expect": { "status": 200, "json": { "updatedFields": { "age": 28 } } }
+        },
+        {
+            "step": "15g",
+            "title": "Null clears gender",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "gender": null },
+            "expect": { "status": 200, "message": "User data updated successfully", "json": { "updatedFields": { "gender": null } } }
+        },
+        {
+            "step": "15h",
+            "title": "Gender is put back",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "gender": "female" },
+            "expect": { "status": 200, "json": { "updatedFields": { "gender": "female" } } }
+        },
+        {
+            "step": "16",
+            "title": "A bad gender is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "gender": "robot" },
+            "expect": { "status": 400, "message": "Invalid gender: robot" }
+        },
+        {
+            "step": "17",
+            "title": "A gender is trimmed and saved in lowercase",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "gender": " Other " },
+            "expect": {
+                "status": 200,
+                "message": "User data updated successfully",
+                "json": { "updatedFields": { "gender": "other" } }
+            }
+        },
+        {
+            "step": "17b",
+            "title": "Gender is put back",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "gender": "female" },
+            "expect": { "status": 200, "json": { "updatedFields": { "gender": "female" } } }
+        },
+        {
+            "step": "18",
+            "title": "An age under 18 is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "age": 17 },
+            "expect": { "status": 400, "message": "age must be at least 18" }
+        },
+        {
+            "step": "19",
+            "title": "A text field that is not a string is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "about": 123 },
+            "expect": { "status": 400, "message": "about must be a string" }
+        },
+        {
+            "step": "20",
+            "title": "A blank last name is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "lastName": "   " },
+            "expect": { "status": 400, "message": "lastName is required" }
+        },
+        {
+            "step": "21",
+            "title": "A profile update body that is an array is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": [],
+            "expect": { "status": 400, "message": "Request body must be an object" }
+        },
+        {
+            "step": "22",
+            "title": "A picture is set",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "pfp": "https://example.com/alice.png" },
+            "expect": {
+                "status": 200,
+                "message": "User data updated successfully",
+                "json": { "updatedFields": { "pfp": "https://example.com/alice.png" } }
+            }
+        },
+        {
+            "step": "22b",
+            "title": "The picture is cleared",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "pfp": null },
+            "expect": { "status": 200, "json": { "updatedFields": { "pfp": null } } }
+        }
+    ]
+}

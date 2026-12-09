@@ -1,0 +1,538 @@
+{
+    "section": 15,
+    "title": "Who can read which journal and entry",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice reads the public journal",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.view": "full",
+                    "data.chapters.0.entries.0._id": "<PUBLIC_ENTRY_ID>",
+                    "data.chapters.0.entries.1._id": "<FRIENDS_ENTRY_ID>",
+                    "data.chapters.1.entries.0._id": "<PRIVATE_ENTRY_ID>",
+                    "data.chapters.1.entries.0.title": "Private failure"
+                },
+                "absent": [
+                    "data.chapters.0.entries.0.hidden",
+                    "data.chapters.0.entries.1.hidden",
+                    "data.chapters.0.entries.2.hidden",
+                    "data.chapters.1.entries.0.hidden"
+                ]
+            }
+        },
+        {
+            "step": "2",
+            "title": "Bob reads the public journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.view": "full",
+                    "data.chapters.0.entries.0._id": "<PUBLIC_ENTRY_ID>",
+                    "data.chapters.0.entries.0.title": "First public milestone",
+                    "data.chapters.0.entries.1._id": "<FRIENDS_ENTRY_ID>",
+                    "data.chapters.0.entries.1.hidden": true,
+                    "data.chapters.0.entries.2.hidden": true,
+                    "data.chapters.1.entries.0._id": "<PRIVATE_ENTRY_ID>",
+                    "data.chapters.1.entries.0.hidden": true
+                },
+                "absent": [
+                    "data.chapters.0.entries.0.hidden",
+                    "data.chapters.0.entries.1.title",
+                    "data.chapters.1.entries.0.title"
+                ]
+            }
+        },
+        {
+            "step": "3",
+            "title": "Carol reads the public journal",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.view": "full",
+                    "data.chapters.0.entries.0._id": "<PUBLIC_ENTRY_ID>",
+                    "data.chapters.0.entries.1._id": "<FRIENDS_ENTRY_ID>",
+                    "data.chapters.0.entries.1.title": "Friends-only lesson",
+                    "data.chapters.1.entries.0._id": "<PRIVATE_ENTRY_ID>",
+                    "data.chapters.1.entries.0.hidden": true
+                },
+                "absent": [
+                    "data.chapters.0.entries.0.hidden",
+                    "data.chapters.0.entries.1.hidden",
+                    "data.chapters.1.entries.0.title"
+                ]
+            }
+        },
+        {
+            "step": "4",
+            "title": "Carol reads the friends journal",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.view": "full"
+                }
+            }
+        },
+        {
+            "step": "5",
+            "title": "Dave cannot see the friends journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "6",
+            "title": "Dave gets a preview of the selected journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.view": "preview"
+                },
+                "has": {
+                    "data.chapters": {
+                        "title": "Notes",
+                        "entries": [],
+                        "hiddenEntryCount": 1
+                    }
+                },
+                "absent": [
+                    "data.progress",
+                    "data.endedAt",
+                    "data.lastEntryAt",
+                    "data.aiSummary"
+                ]
+            },
+            "note": "Every chapter has entries [] and hiddenEntryCount equal to its entry count. Only the Notes chapter holds an entry (the one made in section 13 step 5)."
+        },
+        {
+            "step": "7",
+            "title": "Dave gets a teaser of the subscribed journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.view": "teaser"
+                },
+                "has": {
+                    "data.chapters": {
+                        "title": "Notes",
+                        "entries": [
+                            {
+                                "_id": "<SUBSCRIBED_JOURNAL_ENTRY_ID>",
+                                "title": "Shared entry",
+                                "hidden": false
+                            }
+                        ],
+                        "hiddenEntryCount": 0
+                    }
+                },
+                "absent": [
+                    "data.progress",
+                    "data.endedAt",
+                    "data.lastEntryAt",
+                    "data.aiSummary"
+                ]
+            }
+        },
+        {
+            "step": "8",
+            "title": "Bob cannot see the private journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "9",
+            "title": "Alice lists every entry, including private ones",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1&limit=20",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 5
+                },
+                "json": {
+                    "pagination.page": 1,
+                    "pagination.limit": 20,
+                    "pagination.total": 5
+                },
+                "has": {
+                    "data": [
+                        {
+                            "_id": "<PUBLIC_ENTRY_ID>"
+                        },
+                        {
+                            "_id": "<FRIENDS_ENTRY_ID>"
+                        },
+                        {
+                            "_id": "<PRIVATE_ENTRY_ID>"
+                        },
+                        {
+                            "_id": "<EXTRA_PRIVATE_ENTRY_ID>"
+                        }
+                    ]
+                },
+                "hasNo": {
+                    "data": [
+                        {
+                            "_id": "<DISPOSABLE_ENTRY_ID>"
+                        },
+                        {
+                            "title": "Follower-only decision"
+                        },
+                        {
+                            "title": "x"
+                        }
+                    ]
+                }
+            },
+            "note": "The public journal now holds 5 entries: public, friends, private, New chapter entry and Extra private. The rejected entries and the deleted one are not listed."
+        },
+        {
+            "step": "10",
+            "title": "Bob lists the entries he is allowed to read",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 2
+                },
+                "has": {
+                    "data": {
+                        "_id": "<PUBLIC_ENTRY_ID>"
+                    }
+                },
+                "hasNo": {
+                    "data": [
+                        {
+                            "_id": "<FRIENDS_ENTRY_ID>"
+                        },
+                        {
+                            "_id": "<PRIVATE_ENTRY_ID>"
+                        },
+                        {
+                            "_id": "<EXTRA_PRIVATE_ENTRY_ID>"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "step": "11",
+            "title": "Carol lists public and friends entries",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 3
+                },
+                "has": {
+                    "data": [
+                        {
+                            "_id": "<PUBLIC_ENTRY_ID>"
+                        },
+                        {
+                            "_id": "<FRIENDS_ENTRY_ID>"
+                        }
+                    ]
+                },
+                "hasNo": {
+                    "data": [
+                        {
+                            "_id": "<PRIVATE_ENTRY_ID>"
+                        },
+                        {
+                            "_id": "<EXTRA_PRIVATE_ENTRY_ID>"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "step": "12",
+            "title": "Dave cannot list entries on the selected journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 403,
+                "message": "Entries are hidden for this journal"
+            }
+        },
+        {
+            "step": "13",
+            "title": "Dave cannot list entries on the subscribed journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 403,
+                "message": "Entries are hidden for this journal"
+            }
+        },
+        {
+            "step": "14",
+            "title": "Bob reads the public entry",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "message": "Entry retrieved successfully",
+                "json": {
+                    "data._id": "<PUBLIC_ENTRY_ID>"
+                }
+            }
+        },
+        {
+            "step": "15",
+            "title": "Bob cannot read the friends entry",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Entry does not exist"
+            }
+        },
+        {
+            "step": "16",
+            "title": "Bob cannot read the private entry",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PRIVATE_ENTRY_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Entry does not exist"
+            }
+        },
+        {
+            "step": "17",
+            "title": "An entry id that does not exist is not found",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<MISSING_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Entry does not exist"
+            }
+        },
+        {
+            "step": "18",
+            "title": "An entry id that is not an id is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Entry ID"
+            }
+        },
+        {
+            "step": "19a",
+            "title": "page=0 becomes page 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=0",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "pagination.page": 1
+                }
+            }
+        },
+        {
+            "step": "19b",
+            "title": "page=1.5 becomes page 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1.5",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "pagination.page": 1
+                }
+            }
+        },
+        {
+            "step": "19c",
+            "title": "limit=51 becomes 50",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=51",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "pagination.limit": 50
+                }
+            }
+        },
+        {
+            "step": "19d",
+            "title": "limit=abc becomes 10",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=abc",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "pagination.limit": 10
+                }
+            }
+        },
+        {
+            "step": "19e",
+            "title": "An unknown query field is ignored",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?foo=bar",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "pagination.page": 1,
+                    "pagination.limit": 10
+                },
+                "type": {
+                    "data": "array"
+                }
+            }
+        },
+        {
+            "step": "19f",
+            "title": "page=1&limit=1 returns the newest entry",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1&limit=1",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 1
+                },
+                "json": {
+                    "data.0._id": "<EXTRA_PRIVATE_ENTRY_ID>",
+                    "pagination.page": 1,
+                    "pagination.limit": 1
+                },
+                "min": {
+                    "pagination.total": 1
+                }
+            },
+            "save": {
+                "ENTRY_LIST_TOTAL": "pagination.total"
+            }
+        },
+        {
+            "step": "19g",
+            "title": "pages equals total when the limit is 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1&limit=1",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "pagination.pages": "<ENTRY_LIST_TOTAL>",
+                    "pagination.total": "<ENTRY_LIST_TOTAL>"
+                }
+            }
+        },
+        {
+            "step": "20a",
+            "title": "Dave reads a public entry",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "message": "Entry retrieved successfully",
+                "json": {
+                    "data._id": "<PUBLIC_ENTRY_ID>"
+                }
+            }
+        },
+        {
+            "step": "20b",
+            "title": "Dave cannot read a friends entry",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Entry does not exist"
+            }
+        },
+        {
+            "step": "21a",
+            "title": "Dave cannot read an entry of the selected journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/entries/<SELECTED_JOURNAL_ENTRY_ID>",
+            "expect": {
+                "status": 403,
+                "message": "Entries are hidden for this journal"
+            }
+        },
+        {
+            "step": "21b",
+            "title": "Dave cannot read an entry of the subscribed journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/entries/<SUBSCRIBED_JOURNAL_ENTRY_ID>",
+            "expect": {
+                "status": 403,
+                "message": "Entries are hidden for this journal"
+            }
+        },
+        {
+            "step": "21c",
+            "title": "Dave reads the chapters of the subscribed journal",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>/chapters",
+            "expect": {
+                "status": 200,
+                "message": "Journal chapters retrieved successfully",
+                "type": {
+                    "data": "array"
+                },
+                "minLength": {
+                    "data": 1
+                }
+            }
+        }
+    ],
+    "notes": [
+        "Step 9 and the lists in steps 10 and 11 check exact lengths because the public journal belongs to the test users: public, friends, private, New chapter entry and Extra private are its 5 entries.",
+        "Step 19g is added to compare pagination.pages with pagination.total of step 19f, as the document says 'pages equal to total'."
+    ]
+}

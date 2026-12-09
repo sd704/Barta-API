@@ -1,0 +1,343 @@
+{
+    "section": 34,
+    "title": "Deletes, and unfollowing a journal that was just hidden",
+    "notes": [
+        "Step 10 follows the code, not the document. See the step note.",
+        "Steps 3b, 3c, 12b and 12c are added reads (not in the document). They save counts before a delete, so steps 4, 5, 13 and 15 can show that the counters and hiddenCount did not change the way the document says.",
+        "Step 2: the document says the entry has likeCount 1 and commentCount 2. Step 2e reads the entry as Bob to check that."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice adds an entry in the Retrospective chapter",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": { "chapterId": "<DISPOSABLE_CHAPTER_ID>", "type": "milestone", "title": "Cascade entry", "preview": "x", "visibility": "public", "commentsAllowed": true },
+            "expect": { "status": 201, "json": { "data.title": "Cascade entry", "data.visibility": "public" } },
+            "save": { "CASCADE_ENTRY_ID": "data._id" }
+        },
+        {
+            "step": "2a",
+            "title": "Bob likes the cascade entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<CASCADE_ENTRY_ID>/like",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "2b",
+            "title": "Bob saves the cascade entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<CASCADE_ENTRY_ID>/save",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "2c",
+            "title": "Bob comments on the cascade entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<CASCADE_ENTRY_ID>", "text": "Cascade comment" },
+            "expect": { "status": 201, "message": "Your comment was added" },
+            "save": { "CASCADE_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "2d",
+            "title": "Bob replies to the cascade comment",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments/<CASCADE_COMMENT_ID>/replies",
+            "body": { "text": "Cascade reply" },
+            "expect": { "status": 201, "message": "Your reply was added" }
+        },
+        {
+            "step": "2e",
+            "title": "The cascade entry has likeCount 1 and commentCount 2",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<CASCADE_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.likeCount": 1, "data.commentCount": 2 }
+            }
+        },
+        {
+            "step": "3",
+            "title": "Bob comments on the journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID>", "text": "Count check" },
+            "expect": { "status": 201, "message": "Your comment was added" }
+        },
+        {
+            "step": "3b",
+            "title": "Alice notes the journal counts",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "type": { "data.commentCount": "number", "data.entryCount": "number", "data.milestoneCount": "number" }
+            },
+            "save": {
+                "S34_JOURNAL_COMMENT_COUNT": "data.commentCount",
+                "S34_ENTRY_COUNT_BEFORE": "data.entryCount",
+                "S34_MILESTONE_COUNT_BEFORE": "data.milestoneCount"
+            },
+            "note": "Not in the document. The journal commentCount must stay the same when the chapter is deleted."
+        },
+        {
+            "step": "3c",
+            "title": "Bob notes the hidden count of his saved entries",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<CASCADE_ENTRY_ID>" } },
+                "type": { "hiddenCount": "number" }
+            },
+            "save": { "S34_BOOKMARK_HIDDEN_BEFORE": "hiddenCount" },
+            "note": "Not in the document. The cascade entry is public, so it is listed and not hidden."
+        },
+        {
+            "step": "4",
+            "title": "Alice deletes the Retrospective chapter",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters/<DISPOSABLE_CHAPTER_ID>",
+            "expect": { "status": 200, "message": "Chapter and all associated entries deleted successfully" }
+        },
+        {
+            "step": "4b",
+            "title": "The counts are recounted, the comment count is unchanged, and the chapter orders have no gaps",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.commentCount": "<S34_JOURNAL_COMMENT_COUNT>" },
+                "max": {
+                    "data.entryCount": "<S34_ENTRY_COUNT_BEFORE-1>",
+                    "data.milestoneCount": "<S34_MILESTONE_COUNT_BEFORE-1>"
+                },
+                "hasNo": { "data.chapters": { "_id": "<DISPOSABLE_CHAPTER_ID>" } },
+                "has": {
+                    "data.chapters": [ { "order": 1 }, { "order": 2 }, { "order": 3 } ]
+                }
+            },
+            "note": "Not in the document as a separate step. The cascade entry was a milestone, so entryCount and milestoneCount went down by at least 1."
+        },
+        {
+            "step": "5",
+            "title": "Bob's save of the deleted entry is gone",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "_id": "<CASCADE_ENTRY_ID>" } },
+                "json": { "hiddenCount": "<S34_BOOKMARK_HIDDEN_BEFORE>" }
+            },
+            "note": "The deleted entry is not counted in hiddenCount, so hiddenCount is what it was before the delete."
+        },
+        {
+            "step": "6",
+            "title": "The deleted entry's comments are gone",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments?entryId=<CASCADE_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "7",
+            "title": "Alice adds an entry on the disposable journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>/entries",
+            "body": { "newChapter": "Notes", "type": "journal", "title": "Gone soon", "preview": "x", "body": "x" },
+            "expect": { "status": 201, "json": { "data.title": "Gone soon" } },
+            "save": { "DISPOSABLE_JOURNAL_ENTRY_ID": "data._id" }
+        },
+        {
+            "step": "8a",
+            "title": "Bob follows the disposable journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "active" } }
+        },
+        {
+            "step": "8b",
+            "title": "Bob saves the entry on the disposable journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<DISPOSABLE_JOURNAL_ENTRY_ID>/save",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "8c",
+            "title": "Bob comments on the disposable journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<DISPOSABLE_JOURNAL_ID>", "text": "On the disposable journal" },
+            "expect": { "status": 201, "message": "Your comment was added" },
+            "save": { "BOB_COMMENT_ON_DISPOSABLE_ID": "data._id" }
+        },
+        {
+            "step": "9",
+            "title": "Alice renames the journal and makes it private",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>",
+            "body": { "title": "Secret new title", "visibility": "private" },
+            "expect": {
+                "status": 200,
+                "json": { "data.title": "Secret new title", "data.visibility": "private" }
+            }
+        },
+        {
+            "step": "10",
+            "title": "Bob unfollows, but the private switch already removed his follow",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "You are not following this journal" },
+            "note": "The document expects 200 'You unfollowed the journal'. The code (visibilityChangeService removeAllFollowers) deletes every follow when a journal becomes private, so step 9 already removed Bob's follow and stopFollowing returns 404. The new title is not revealed either way."
+        },
+        {
+            "step": "11a",
+            "title": "Alice makes the disposable journal public again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>",
+            "body": { "visibility": "public" },
+            "expect": { "status": 200, "json": { "data.visibility": "public" } }
+        },
+        {
+            "step": "11b",
+            "title": "The entry stays private after the private switch",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<DISPOSABLE_JOURNAL_ENTRY_ID>", "visibility": "private" } }
+            }
+        },
+        {
+            "step": "11c",
+            "title": "Bob follows it again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "active" } }
+        },
+        {
+            "step": "12",
+            "title": "Bob cannot delete Alice's journal",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>",
+            "expect": { "status": 403, "message": "Only the journal author can perform this action" }
+        },
+        {
+            "step": "12b",
+            "title": "Bob notes the hidden count of his followed journals",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<DISPOSABLE_JOURNAL_ID>" } },
+                "type": { "hiddenCount": "number" }
+            },
+            "save": { "S34_LIB_HIDDEN_BEFORE": "hiddenCount" },
+            "note": "Not in the document. The journal is public again and Bob follows it, so it is listed and not hidden."
+        },
+        {
+            "step": "12c",
+            "title": "Bob notes the hidden count of his saved entries",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "_id": "<DISPOSABLE_JOURNAL_ENTRY_ID>" } },
+                "type": { "hiddenCount": "number" }
+            },
+            "save": { "S34_BOOKMARK_HIDDEN_BEFORE_JOURNAL": "hiddenCount" },
+            "note": "Not in the document. The saved entry is private, so it is hidden and counted in hiddenCount."
+        },
+        {
+            "step": "13",
+            "title": "Alice deletes the disposable journal",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>",
+            "expect": { "status": 200, "message": "Journal and all associated data deleted successfully" }
+        },
+        {
+            "step": "14",
+            "title": "Alice cannot delete it again",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "15a",
+            "title": "Bob's library does not keep the deleted journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "_id": "<DISPOSABLE_JOURNAL_ID>" } },
+                "json": { "hiddenCount": "<S34_LIB_HIDDEN_BEFORE>" }
+            },
+            "note": "The deleted journal is not listed and not counted in hiddenCount."
+        },
+        {
+            "step": "15b",
+            "title": "Bob's saved entries do not keep the deleted entry",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?limit=50",
+            "expect": {
+                "status": 200,
+                "hasNo": { "data": { "_id": "<DISPOSABLE_JOURNAL_ENTRY_ID>" } },
+                "json": { "hiddenCount": "<S34_BOOKMARK_HIDDEN_BEFORE_JOURNAL-1>" }
+            },
+            "note": "The deleted entry is not listed and no longer counted in hiddenCount."
+        },
+        {
+            "step": "16",
+            "title": "The comment on the deleted journal is gone",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<BOB_COMMENT_ON_DISPOSABLE_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "17a",
+            "title": "A journal delete with a bad id is rejected",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<BAD_ID>",
+            "expect": { "status": 400, "message": "Invalid Journal ID" }
+        },
+        {
+            "step": "17b",
+            "title": "A journal delete with a missing id returns 404",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<MISSING_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        }
+    ]
+}

@@ -1,0 +1,5721 @@
+{
+  "section": 44,
+  "title": "Notifications",
+  "notes": [
+    "Step 1p opens the four Socket.IO clients (alice, bob, carol, dave) and joins their rooms. Later socket steps reuse them.",
+    "Every document step that says a user receives a push is one socket step: a request action sends the HTTP request, then the step waits for the pushed event (default timeout) and checks its data. Where the document says nobody receives an event, the step uses none:true.",
+    "Event payloads: notification:new and :update carry { notification, unreadCount }. notification:remove carries { ids, unreadCount }. notification:read carries { ids, all, filter, unreadCount }. Paths in the checks start inside that data.",
+    "The row ids that a later remove names are saved from the earlier notification:new event (names ending in _ROW_ID, and the ids the document names).",
+    "The list reads that follow each socket step stay, because they check the stored rows. The old fixed waits were removed. Only step 33w stays, because 33a and 33b are plain setup requests.",
+    "Not asserted: notification:read for Bob, Carol and Dave in steps 2b-2d (depends on their unread rows from earlier sections), the order of two events in one step, and the Bob side of steps 37 and 39 (depends on whether Bob is Alice's friend).",
+    "Database steps are used where the list hides the truth: the list drops rows about a hidden comment, a deleted comment or a deleted journal, and it cannot count rows (steps 22c, 31b, 31g, 32b, 39b, 39g, 42f, 45f)."
+  ],
+  "steps": [
+    {
+      "step": "1a",
+      "title": "An unknown filter is rejected",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=mentions",
+      "expect": {
+        "status": 400,
+        "message": "filter must be one of: all, unread, connections, journals, posts, comments, replies"
+      }
+    },
+    {
+      "step": "1b",
+      "title": "A limit of 0 becomes the default of 10",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?limit=0",
+      "expect": {
+        "status": 200,
+        "maxLength": {
+          "data": 10
+        }
+      }
+    },
+    {
+      "step": "1c",
+      "title": "A limit over 50 becomes 50",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?limit=51",
+      "expect": {
+        "status": 200,
+        "maxLength": {
+          "data": 50
+        }
+      }
+    },
+    {
+      "step": "1d",
+      "title": "A limit that is not a number becomes 10",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?limit=abc",
+      "expect": {
+        "status": 200,
+        "maxLength": {
+          "data": 10
+        }
+      }
+    },
+    {
+      "step": "1e",
+      "title": "A cursor that is not valid is rejected",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?before=xyz",
+      "expect": {
+        "status": 400,
+        "message": "Invalid cursor"
+      }
+    },
+    {
+      "step": "1f",
+      "title": "A page field is ignored, because the list uses a cursor",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?page=2",
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "step": "1g",
+      "title": "A query on the counts is ignored",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications/counts?filter=all",
+      "expect": {
+        "status": 200,
+        "message": "Notification counts",
+        "exists": [
+          "data.counts"
+        ]
+      }
+    },
+    {
+      "step": "1h",
+      "title": "A query on the summary is ignored",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications/summary?x=1",
+      "expect": {
+        "status": 200,
+        "message": "Notification summary",
+        "exists": [
+          "data.weekStart"
+        ]
+      }
+    },
+    {
+      "step": "1i",
+      "title": "A read-all body that is not an object is rejected",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "body": [],
+      "expect": {
+        "status": 400,
+        "message": "Request body must be an object"
+      }
+    },
+    {
+      "step": "1j",
+      "title": "An unknown read-all filter is rejected",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "body": {
+        "filter": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "filter must be one of: all, unread, connections, journals, posts, comments, replies"
+      }
+    },
+    {
+      "step": "1k",
+      "title": "An unknown field in the read-all body is ignored",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "body": {
+        "filter": "all",
+        "x": 1
+      },
+      "expect": {
+        "status": 200,
+        "messageMatches": "^(Notifications marked as read|No unread notifications)$",
+        "json": {
+          "data.unreadCount": 0
+        }
+      },
+      "note": "This marks everything read. Alice has nothing unread afterwards."
+    },
+    {
+      "step": "1l",
+      "title": "A notification id that is not an id is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/notifications/<BAD_ID>/read",
+      "expect": {
+        "status": 400,
+        "message": "Invalid Notification ID"
+      }
+    },
+    {
+      "step": "1m",
+      "title": "A notification that does not exist is not found",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/notifications/<MISSING_ID>/read",
+      "expect": {
+        "status": 404,
+        "message": "Notification not found"
+      }
+    },
+    {
+      "step": "1n",
+      "title": "A body on mark-one-read is not read",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/notifications/<MISSING_ID>/read",
+      "body": {
+        "x": 1
+      },
+      "expect": {
+        "status": 404,
+        "message": "Notification not found"
+      }
+    },
+    {
+      "step": "1o",
+      "title": "A request with no login is refused",
+      "as": "Logged out",
+      "method": "GET",
+      "path": "/api/notifications",
+      "expect": {
+        "status": 401,
+        "message": "Token not provided!"
+      }
+    },
+    {
+      "step": "1p",
+      "title": "Alice, Bob, Carol and Dave connect and join their rooms",
+      "socket": {
+        "actions": [
+          {
+            "connect": "alice",
+            "as": "Alice"
+          },
+          {
+            "connect": "bob",
+            "as": "Bob"
+          },
+          {
+            "connect": "carol",
+            "as": "Carol"
+          },
+          {
+            "connect": "dave",
+            "as": "Dave"
+          },
+          {
+            "emit": "alice",
+            "event": "joinRoom"
+          },
+          {
+            "emit": "bob",
+            "event": "joinRoom"
+          },
+          {
+            "emit": "carol",
+            "event": "joinRoom"
+          },
+          {
+            "emit": "dave",
+            "event": "joinRoom"
+          },
+          {
+            "wait": 500
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "presence:update",
+            "match": {
+              "uid": "<ALICE_ID>"
+            },
+            "json": {
+              "status": true
+            }
+          },
+          {
+            "client": "bob",
+            "event": "presence:update",
+            "match": {
+              "uid": "<BOB_ID>"
+            },
+            "json": {
+              "status": true
+            }
+          },
+          {
+            "client": "carol",
+            "event": "presence:update",
+            "match": {
+              "uid": "<CAROL_ID>"
+            },
+            "json": {
+              "status": true
+            }
+          },
+          {
+            "client": "dave",
+            "event": "presence:update",
+            "match": {
+              "uid": "<DAVE_ID>"
+            },
+            "json": {
+              "status": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "2a",
+      "title": "Alice marks everything read, and nothing changes",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/notifications/read-all",
+              "expect": {
+                "status": 200,
+                "message": "No unread notifications",
+                "json": {
+                  "data.unreadCount": 0
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:read",
+            "none": true
+          }
+        ]
+      },
+      "note": "Step 1k already marked everything read for Alice, so the answer is No unread notifications and no notification:read is pushed."
+    },
+    {
+      "step": "2b",
+      "title": "Bob marks everything read",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "expect": {
+        "status": 200,
+        "messageMatches": "^(Notifications marked as read|No unread notifications)$",
+        "json": {
+          "data.unreadCount": 0
+        }
+      },
+      "note": "Whether notification:read is pushed depends on whether this user had unread rows from earlier sections, so the push is not asserted."
+    },
+    {
+      "step": "2c",
+      "title": "Carol marks everything read",
+      "as": "Carol",
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "expect": {
+        "status": 200,
+        "messageMatches": "^(Notifications marked as read|No unread notifications)$",
+        "json": {
+          "data.unreadCount": 0
+        }
+      },
+      "note": "Whether notification:read is pushed depends on whether this user had unread rows from earlier sections, so the push is not asserted."
+    },
+    {
+      "step": "2d",
+      "title": "Dave marks everything read",
+      "as": "Dave",
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "expect": {
+        "status": 200,
+        "messageMatches": "^(Notifications marked as read|No unread notifications)$",
+        "json": {
+          "data.unreadCount": 0
+        }
+      },
+      "note": "Whether notification:read is pushed depends on whether this user had unread rows from earlier sections, so the push is not asserted."
+    },
+    {
+      "step": "3",
+      "title": "The counts show nothing unread",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications/counts",
+      "expect": {
+        "status": 200,
+        "message": "Notification counts",
+        "json": {
+          "data.unreadCount": 0,
+          "data.counts.all.unread": 0,
+          "data.counts.unread.unread": 0,
+          "data.counts.connections.unread": 0,
+          "data.counts.journals.unread": 0,
+          "data.counts.posts.unread": 0,
+          "data.counts.comments.unread": 0,
+          "data.counts.replies.unread": 0
+        },
+        "type": {
+          "data.counts.all.total": "number",
+          "data.counts.unread.total": "number",
+          "data.counts.connections.total": "number",
+          "data.counts.journals.total": "number",
+          "data.counts.posts.total": "number",
+          "data.counts.comments.total": "number",
+          "data.counts.replies.total": "number"
+        }
+      }
+    },
+    {
+      "step": "4",
+      "title": "Dave sends Alice a friend request",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "POST",
+              "path": "/api/requests/<ALICE_ID>/interested",
+              "expect": {
+                "status": 200,
+                "message": "Connection request sent successfully!"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "connection_request"
+            },
+            "json": {
+              "notification.type": "connection_request",
+              "notification.actor._id": "<DAVE_ID>",
+              "notification.accepted": false,
+              "notification.isRead": false,
+              "unreadCount": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "5",
+      "title": "Alice sees the request in the Connections filter",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "message": "Notifications",
+        "json": {
+          "data.0.type": "connection_request",
+          "data.0.actor._id": "<DAVE_ID>",
+          "data.0.accepted": false,
+          "data.0.isRead": false,
+          "unreadCount": 1
+        }
+      },
+      "save": {
+        "DAVE_REQUEST_NOTIFICATION_ID": "data.0._id"
+      }
+    },
+    {
+      "step": "6a",
+      "title": "Dave withdraws the request",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "DELETE",
+              "path": "/api/requests/<ALICE_ID>/withdraw",
+              "expect": {
+                "status": 200,
+                "message": "Connection request withdrawn!"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_REQUEST_NOTIFICATION_ID>"
+            },
+            "json": {
+              "unreadCount": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "6b",
+      "title": "The notification is gone",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/notifications/<DAVE_REQUEST_NOTIFICATION_ID>/read",
+      "expect": {
+        "status": 404,
+        "message": "Notification not found"
+      }
+    },
+    {
+      "step": "6c",
+      "title": "Alice's unread count is 0 again",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<DAVE_REQUEST_NOTIFICATION_ID>"
+          }
+        },
+        "json": {
+          "unreadCount": 0
+        }
+      }
+    },
+    {
+      "step": "7a",
+      "title": "Dave sends the request again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "POST",
+              "path": "/api/requests/<ALICE_ID>/interested",
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "connection_request"
+            },
+            "json": {
+              "notification.type": "connection_request",
+              "notification.actor._id": "<DAVE_ID>",
+              "unreadCount": 1
+            },
+            "save": {
+              "DAVE_REQUEST_AGAIN_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "7b",
+      "title": "Alice has a new connection_request from Dave",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "connection_request",
+          "data.0.actor._id": "<DAVE_ID>",
+          "unreadCount": 1
+        }
+      }
+    },
+    {
+      "step": "8a",
+      "title": "Alice accepts",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/requests/<DAVE_ID>/accepted",
+              "expect": {
+                "status": 200,
+                "message": "Connection request accepted!"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification._id": "<DAVE_REQUEST_AGAIN_ID>"
+            },
+            "json": {
+              "notification._id": "<DAVE_REQUEST_AGAIN_ID>",
+              "notification.type": "connection_request",
+              "notification.accepted": true
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "connection_accepted"
+            },
+            "json": {
+              "notification.type": "connection_accepted",
+              "notification.actor._id": "<ALICE_ID>",
+              "unreadCount": 1
+            },
+            "save": {
+              "DAVE_ACCEPTED_NOTIFICATION_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "8b",
+      "title": "Alice's request row is marked accepted",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "_id": "<DAVE_REQUEST_AGAIN_ID>",
+            "type": "connection_request",
+            "accepted": true
+          }
+        }
+      }
+    },
+    {
+      "step": "8c",
+      "title": "Dave has connection_accepted from Alice",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "connection_accepted",
+          "data.0.actor._id": "<ALICE_ID>",
+          "data.0.isRead": false,
+          "unreadCount": 1
+        }
+      }
+    },
+    {
+      "step": "9a",
+      "title": "Alice removes Dave",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "DELETE",
+              "path": "/api/requests/<DAVE_ID>/remove",
+              "expect": {
+                "status": 200,
+                "message": "Connection removed successfully!"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_REQUEST_AGAIN_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_ACCEPTED_NOTIFICATION_ID>"
+            },
+            "json": {
+              "unreadCount": 0
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nobody is told about the removal itself, so no notification:new reaches Alice or Dave."
+    },
+    {
+      "step": "9b",
+      "title": "Alice's request row is gone",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "_id": "<DAVE_REQUEST_AGAIN_ID>"
+            },
+            {
+              "actor._id": "<DAVE_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "9c",
+      "title": "Dave's accepted row is gone, with nothing unread",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "_id": "<DAVE_ACCEPTED_NOTIFICATION_ID>"
+            },
+            {
+              "actor._id": "<ALICE_ID>"
+            }
+          ]
+        },
+        "json": {
+          "unreadCount": 0
+        }
+      }
+    },
+    {
+      "step": "10a",
+      "title": "Dave sends the request once more",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "POST",
+              "path": "/api/requests/<ALICE_ID>/interested",
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "connection_request"
+            },
+            "json": {
+              "notification.type": "connection_request",
+              "notification.actor._id": "<DAVE_ID>"
+            },
+            "save": {
+              "DAVE_REQUEST_REJECTED_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "10b",
+      "title": "Alice has the request again",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "connection_request",
+          "data.0.actor._id": "<DAVE_ID>",
+          "unreadCount": 1
+        }
+      }
+    },
+    {
+      "step": "10c",
+      "title": "Alice rejects",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/requests/<DAVE_ID>/rejected",
+              "expect": {
+                "status": 200,
+                "message": "Connection request rejected!"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_REQUEST_REJECTED_ID>"
+            },
+            "json": {
+              "unreadCount": 0
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:read",
+            "none": true
+          }
+        ]
+      },
+      "note": "Dave receives nothing."
+    },
+    {
+      "step": "10d",
+      "title": "Alice's request row is gone, and nothing is unread",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "actor._id": "<DAVE_ID>"
+          }
+        },
+        "json": {
+          "unreadCount": 0
+        }
+      }
+    },
+    {
+      "step": "10e",
+      "title": "Dave is told nothing",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "actor._id": "<ALICE_ID>"
+          }
+        },
+        "json": {
+          "unreadCount": 0
+        }
+      }
+    },
+    {
+      "step": "11a",
+      "title": "Alice creates the public journal Notification Lab",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/journals",
+              "body": {
+                "title": "Notification Lab",
+                "about": "Public journal for notifications",
+                "category": "Technology",
+                "visibility": "public",
+                "commentsAllowed": true,
+                "chapters": [
+                  "Lab"
+                ]
+              },
+              "expect": {
+                "status": 201,
+                "message": "Journal created successfully"
+              },
+              "save": {
+                "NOTIF_JOURNAL_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nobody receives journal_created, because nobody in this section pays Alice."
+    },
+    {
+      "step": "11b",
+      "title": "Alice creates the selected journal Notification Circle",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/journals",
+              "body": {
+                "title": "Notification Circle",
+                "about": "Selected journal for notifications",
+                "category": "Career",
+                "visibility": "selected",
+                "commentsAllowed": true,
+                "chapters": [
+                  "Circle"
+                ]
+              },
+              "expect": {
+                "status": 201,
+                "message": "Journal created successfully"
+              },
+              "save": {
+                "NOTIF_SELECTED_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Again nobody receives journal_created."
+    },
+    {
+      "step": "11c",
+      "title": "Bob has no row about the two new journals",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "journal._id": "<NOTIF_JOURNAL_ID>"
+            },
+            {
+              "journal._id": "<NOTIF_SELECTED_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "11d",
+      "title": "Carol has no row about the two new journals",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "journal._id": "<NOTIF_JOURNAL_ID>"
+            },
+            {
+              "journal._id": "<NOTIF_SELECTED_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "11e",
+      "title": "Dave has no row about the two new journals",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "journal._id": "<NOTIF_JOURNAL_ID>"
+            },
+            {
+              "journal._id": "<NOTIF_SELECTED_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "12a",
+      "title": "Bob follows the public journal",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/journals/<NOTIF_JOURNAL_ID>/follow",
+              "expect": {
+                "status": 201,
+                "message": "You are now following 'Notification Lab'"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_followed"
+            },
+            "json": {
+              "notification.type": "journey_followed",
+              "notification.actor": null,
+              "notification.actors.0._id": "<BOB_ID>",
+              "notification.actorCount": 1,
+              "notification.journal._id": "<NOTIF_JOURNAL_ID>",
+              "notification.journal.title": "Notification Lab"
+            },
+            "save": {
+              "LAB_FOLLOWED_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "12b",
+      "title": "Alice has one journey_followed row with Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journey_followed",
+          "data.0.actor": null,
+          "data.0.actors.0._id": "<BOB_ID>",
+          "data.0.actorCount": 1,
+          "data.0.journal._id": "<NOTIF_JOURNAL_ID>",
+          "data.0.journal.title": "Notification Lab"
+        }
+      }
+    },
+    {
+      "step": "13a",
+      "title": "Dave asks to follow the selected journal",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "POST",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>/follow",
+              "expect": {
+                "status": 201,
+                "json": {
+                  "data.status": "pending"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_request"
+            },
+            "json": {
+              "notification.type": "follow_request",
+              "notification.actor": null,
+              "notification.actors.0._id": "<DAVE_ID>",
+              "notification.actorCount": 1,
+              "notification.accepted": false,
+              "notification.journal._id": "<NOTIF_SELECTED_ID>"
+            },
+            "save": {
+              "DAVE_FOLLOW_REQUEST_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "13b",
+      "title": "Alice has a follow_request from Dave",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_request",
+          "data.0.actor": null,
+          "data.0.actors.0._id": "<DAVE_ID>",
+          "data.0.actorCount": 1,
+          "data.0.accepted": false,
+          "data.0.journal._id": "<NOTIF_SELECTED_ID>"
+        }
+      }
+    },
+    {
+      "step": "14a",
+      "title": "Alice approves Dave",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>/followers/<DAVE_ID>",
+              "body": {
+                "status": "active"
+              },
+              "expect": {
+                "status": 200,
+                "messageMatches": "^.+ can now follow 'Notification Circle'$"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_FOLLOW_REQUEST_ROW_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved"
+            },
+            "json": {
+              "notification.type": "follow_approved",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<NOTIF_SELECTED_ID>",
+              "notification.journal.title": "Notification Circle"
+            },
+            "save": {
+              "DAVE_APPROVED_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      },
+      "note": "Dave was the only person waiting, so Alice's follow_request row is removed."
+    },
+    {
+      "step": "14b",
+      "title": "Alice's follow_request row is gone",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "follow_request",
+            "journal._id": "<NOTIF_SELECTED_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "14c",
+      "title": "Dave has follow_approved from Alice",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "follow_approved",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<NOTIF_SELECTED_ID>",
+            "journal.title": "Notification Circle"
+          }
+        }
+      }
+    },
+    {
+      "step": "15a",
+      "title": "Carol asks to follow the selected journal",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "POST",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>/follow",
+              "expect": {
+                "status": 201,
+                "json": {
+                  "data.status": "pending"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_request"
+            },
+            "json": {
+              "notification.type": "follow_request",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.journal._id": "<NOTIF_SELECTED_ID>"
+            },
+            "save": {
+              "CAROL_FOLLOW_REQUEST_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "15b",
+      "title": "Alice has a follow_request from Carol",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_request",
+          "data.0.actors.0._id": "<CAROL_ID>",
+          "data.0.journal._id": "<NOTIF_SELECTED_ID>"
+        }
+      }
+    },
+    {
+      "step": "15c",
+      "title": "Alice rejects Carol",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>/followers/<CAROL_ID>",
+              "body": {
+                "status": "rejected"
+              },
+              "expect": {
+                "status": 200,
+                "messageMatches": "^The follow request from .+ was rejected$"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<CAROL_FOLLOW_REQUEST_ROW_ID>"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Carol receives nothing."
+    },
+    {
+      "step": "15d",
+      "title": "Carol's request row is gone",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "follow_request",
+            "journal._id": "<NOTIF_SELECTED_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "15e",
+      "title": "Carol is told nothing",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "journal._id": "<NOTIF_SELECTED_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "16a",
+      "title": "Bob asks to follow the selected journal",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>/follow",
+              "expect": {
+                "status": 201,
+                "json": {
+                  "data.status": "pending"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_request"
+            },
+            "json": {
+              "notification.type": "follow_request",
+              "notification.actors.0._id": "<BOB_ID>",
+              "notification.journal._id": "<NOTIF_SELECTED_ID>"
+            },
+            "save": {
+              "BOB_FOLLOW_REQUEST_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "16b",
+      "title": "Alice has a follow_request from Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_request",
+          "data.0.actors.0._id": "<BOB_ID>",
+          "data.0.journal._id": "<NOTIF_SELECTED_ID>"
+        }
+      }
+    },
+    {
+      "step": "16c",
+      "title": "Alice makes the selected journal public",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>",
+              "body": {
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 200,
+                "message": "Journal updated successfully"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<BOB_FOLLOW_REQUEST_ROW_ID>"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved_summary"
+            },
+            "json": {
+              "notification.type": "follow_approved_summary",
+              "notification.actor": null,
+              "notification.actors.0._id": "<BOB_ID>",
+              "notification.actorCount": 1,
+              "notification.journal._id": "<NOTIF_SELECTED_ID>"
+            },
+            "save": {
+              "CIRCLE_SUMMARY_ID": "notification._id"
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved"
+            },
+            "json": {
+              "notification.type": "follow_approved",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<NOTIF_SELECTED_ID>"
+            },
+            "save": {
+              "BOB_APPROVED_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nobody is left waiting, so the request row goes and the summary row appears. Dave is already approved and receives nothing."
+    },
+    {
+      "step": "16d",
+      "title": "Alice's follow_request is gone, and she has follow_approved_summary with Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "follow_request",
+            "journal._id": "<NOTIF_SELECTED_ID>"
+          }
+        },
+        "json": {
+          "data.0.type": "follow_approved_summary",
+          "data.0.actor": null,
+          "data.0.actors.0._id": "<BOB_ID>",
+          "data.0.actorCount": 1,
+          "data.0.journal._id": "<NOTIF_SELECTED_ID>"
+        }
+      }
+    },
+    {
+      "step": "16e",
+      "title": "Bob has follow_approved",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "follow_approved",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<NOTIF_SELECTED_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "16f",
+      "title": "Dave is already approved and is told nothing new",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "type": "journal_access_changed",
+              "journal._id": "<NOTIF_SELECTED_ID>"
+            },
+            {
+              "type": "follow_removed",
+              "journal._id": "<NOTIF_SELECTED_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "17a",
+      "title": "Alice adds a public entry to Notification Lab",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/journals/<NOTIF_JOURNAL_ID>/entries",
+              "body": {
+                "newChapter": "Entries",
+                "type": "journal",
+                "title": "Lab entry one",
+                "preview": "First lab preview",
+                "body": "Lab body.",
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 201
+              },
+              "save": {
+                "NOTIF_ENTRY_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_entry"
+            },
+            "json": {
+              "notification.type": "journey_entry",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.entry._id": "<NOTIF_ENTRY_ID>",
+              "notification.entry.title": "Lab entry one",
+              "notification.entry.excerpt": "First lab preview",
+              "notification.entry.hasCover": false
+            },
+            "save": {
+              "BOB_ENTRY_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Carol and Dave do not follow this journal and receive nothing."
+    },
+    {
+      "step": "17b",
+      "title": "Bob has journey_entry for the new entry",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journey_entry",
+            "actor._id": "<ALICE_ID>",
+            "entry._id": "<NOTIF_ENTRY_ID>",
+            "entry.title": "Lab entry one"
+          }
+        }
+      }
+    },
+    {
+      "step": "17c",
+      "title": "Carol and Dave have no row about the new entry",
+      "requests": [
+        {
+          "as": "Carol",
+          "method": "GET",
+          "path": "/api/notifications?filter=journals&limit=50",
+          "expect": {
+            "status": 200,
+            "hasNo": {
+              "data": {
+                "entry._id": "<NOTIF_ENTRY_ID>"
+              }
+            }
+          }
+        },
+        {
+          "as": "Dave",
+          "method": "GET",
+          "path": "/api/notifications?filter=journals&limit=50",
+          "expect": {
+            "status": 200,
+            "hasNo": {
+              "data": {
+                "entry._id": "<NOTIF_ENTRY_ID>"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "step": "18a",
+      "title": "Alice adds a private entry",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/journals/<NOTIF_JOURNAL_ID>/entries",
+              "body": {
+                "newChapter": "Drafts",
+                "type": "journal",
+                "title": "Lab draft",
+                "preview": "Draft preview",
+                "body": "Draft body.",
+                "visibility": "private"
+              },
+              "expect": {
+                "status": 201
+              },
+              "save": {
+                "NOTIF_DRAFT_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nobody receives anything."
+    },
+    {
+      "step": "18b",
+      "title": "Nobody has a row about the private entry",
+      "requests": [
+        {
+          "as": "Bob",
+          "method": "GET",
+          "path": "/api/notifications?filter=journals&limit=50",
+          "expect": {
+            "status": 200,
+            "hasNo": {
+              "data": {
+                "entry._id": "<NOTIF_DRAFT_ID>"
+              }
+            }
+          }
+        },
+        {
+          "as": "Carol",
+          "method": "GET",
+          "path": "/api/notifications?filter=journals&limit=50",
+          "expect": {
+            "status": 200,
+            "hasNo": {
+              "data": {
+                "entry._id": "<NOTIF_DRAFT_ID>"
+              }
+            }
+          }
+        },
+        {
+          "as": "Dave",
+          "method": "GET",
+          "path": "/api/notifications?filter=journals&limit=50",
+          "expect": {
+            "status": 200,
+            "hasNo": {
+              "data": {
+                "entry._id": "<NOTIF_DRAFT_ID>"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "step": "19a",
+      "title": "Alice makes the draft public",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/entries/<NOTIF_DRAFT_ID>",
+              "body": {
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_entry"
+            },
+            "json": {
+              "notification.type": "journey_entry",
+              "notification.entry._id": "<NOTIF_DRAFT_ID>",
+              "notification.entry.title": "Lab draft"
+            },
+            "save": {
+              "BOB_DRAFT_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "19b",
+      "title": "Bob has journey_entry for the draft",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journey_entry",
+            "entry._id": "<NOTIF_DRAFT_ID>",
+            "entry.title": "Lab draft"
+          }
+        }
+      },
+      "save": {
+        "BOB_UNREAD_AFTER_DRAFT": "unreadCount"
+      }
+    },
+    {
+      "step": "19c",
+      "title": "Alice makes the draft private again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/entries/<NOTIF_DRAFT_ID>",
+              "body": {
+                "visibility": "private"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Bob receives nothing."
+    },
+    {
+      "step": "19d",
+      "title": "Alice makes the draft public again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/entries/<NOTIF_DRAFT_ID>",
+              "body": {
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Each entry is announced once, so Bob receives nothing more."
+    },
+    {
+      "step": "19e",
+      "title": "Bob's unread count did not change",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "json": {
+          "unreadCount": "<BOB_UNREAD_AFTER_DRAFT>"
+        }
+      }
+    },
+    {
+      "step": "20a",
+      "title": "Alice marks Notification Lab completed",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<NOTIF_JOURNAL_ID>",
+              "body": {
+                "status": "completed"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_completed"
+            },
+            "json": {
+              "notification.type": "journey_completed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal.title": "Notification Lab"
+            },
+            "save": {
+              "BOB_COMPLETED_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "20b",
+      "title": "Bob has journey_completed",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journey_completed",
+            "actor._id": "<ALICE_ID>",
+            "journal.title": "Notification Lab"
+          }
+        }
+      },
+      "save": {
+        "BOB_UNREAD_AFTER_COMPLETED": "unreadCount"
+      }
+    },
+    {
+      "step": "20c",
+      "title": "Alice pauses the journal",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<NOTIF_JOURNAL_ID>",
+              "body": {
+                "status": "paused"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          }
+        ]
+      }
+    },
+    {
+      "step": "20d",
+      "title": "Alice marks it completed again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<NOTIF_JOURNAL_ID>",
+              "body": {
+                "status": "completed"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Bob receives nothing more."
+    },
+    {
+      "step": "20e",
+      "title": "Alice sets it back to active",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<NOTIF_JOURNAL_ID>",
+      "body": {
+        "status": "active"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "step": "20f",
+      "title": "Bob's unread count did not change",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "json": {
+          "unreadCount": "<BOB_UNREAD_AFTER_COMPLETED>"
+        }
+      }
+    },
+    {
+      "step": "21a",
+      "title": "Bob likes the entry",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+              "expect": {
+                "status": 201,
+                "message": "You liked 'Lab entry one'"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "post_likes"
+            },
+            "json": {
+              "notification.type": "post_likes",
+              "notification.actors.0._id": "<BOB_ID>",
+              "notification.actorCount": 1,
+              "notification.entry._id": "<NOTIF_ENTRY_ID>",
+              "notification.entry.title": "Lab entry one"
+            },
+            "save": {
+              "NOTIF_LIKES_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "21b",
+      "title": "Alice has a post_likes row with Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=1",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "post_likes",
+          "data.0._id": "<NOTIF_LIKES_ID>",
+          "data.0.actors.0._id": "<BOB_ID>",
+          "data.0.actorCount": 1,
+          "data.0.entry.title": "Lab entry one"
+        }
+      }
+    },
+    {
+      "step": "22a",
+      "title": "Carol likes the same entry",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "POST",
+              "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+              "expect": {
+                "status": 201,
+                "message": "You liked 'Lab entry one'"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification._id": "<NOTIF_LIKES_ID>"
+            },
+            "json": {
+              "notification._id": "<NOTIF_LIKES_ID>",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.actors.1._id": "<BOB_ID>",
+              "notification.actorCount": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "22b",
+      "title": "Carol's like joins the same row",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=1",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0._id": "<NOTIF_LIKES_ID>",
+          "data.0.actors.0._id": "<CAROL_ID>",
+          "data.0.actors.1._id": "<BOB_ID>",
+          "data.0.actorCount": 2
+        }
+      },
+      "save": {
+        "LIKES_UPDATED_AT": "data.0.updatedAt"
+      }
+    },
+    {
+      "step": "22c",
+      "title": "There is still one like row for this entry",
+      "db": {
+        "model": "Notification",
+        "op": "count",
+        "filter": {
+          "recipientId": "<ALICE_ID>",
+          "type": "post_likes",
+          "entryId": "<NOTIF_ENTRY_ID>"
+        }
+      },
+      "expect": {
+        "json": {
+          "count": 1
+        }
+      }
+    },
+    {
+      "step": "23a",
+      "title": "Bob unlikes",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "DELETE",
+              "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+              "expect": {
+                "status": 200,
+                "message": "You removed your like from 'Lab entry one'"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification._id": "<NOTIF_LIKES_ID>"
+            },
+            "json": {
+              "notification._id": "<NOTIF_LIKES_ID>",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.actorCount": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "23b",
+      "title": "The row shows Carol only, and does not move up the list",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=1",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0._id": "<NOTIF_LIKES_ID>",
+          "data.0.actors.0._id": "<CAROL_ID>",
+          "data.0.actorCount": 1,
+          "data.0.updatedAt": "<LIKES_UPDATED_AT>"
+        }
+      }
+    },
+    {
+      "step": "23c",
+      "title": "Bob likes again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+              "expect": {
+                "status": 201
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "none": true
+          }
+        ]
+      },
+      "note": "Bob already liked this entry once, so Alice receives nothing."
+    },
+    {
+      "step": "23d",
+      "title": "The row shows 2 people and has not moved",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=1",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0._id": "<NOTIF_LIKES_ID>",
+          "data.0.actorCount": 2,
+          "data.0.updatedAt": "<LIKES_UPDATED_AT>"
+        }
+      }
+    },
+    {
+      "step": "24a",
+      "title": "Bob unlikes",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "DELETE",
+              "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification._id": "<NOTIF_LIKES_ID>"
+            },
+            "json": {
+              "notification._id": "<NOTIF_LIKES_ID>",
+              "notification.actorCount": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "24b",
+      "title": "The row shows 1 person",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=1",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0._id": "<NOTIF_LIKES_ID>",
+          "data.0.actorCount": 1
+        }
+      }
+    },
+    {
+      "step": "24c",
+      "title": "Carol unlikes",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "DELETE",
+              "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<NOTIF_LIKES_ID>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "24d",
+      "title": "The row is gone, because nobody likes the entry",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<NOTIF_LIKES_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "25a",
+      "title": "Bob comments on the entry",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/comments",
+              "body": {
+                "entryId": "<NOTIF_ENTRY_ID>",
+                "text": "Bob on the lab entry"
+              },
+              "expect": {
+                "status": 201,
+                "message": "Your comment was added"
+              },
+              "save": {
+                "NOTIF_COMMENT_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "post_comment"
+            },
+            "json": {
+              "notification.type": "post_comment",
+              "notification.actor._id": "<BOB_ID>",
+              "notification.comment.text": "Bob on the lab entry",
+              "notification.entry.title": "Lab entry one"
+            },
+            "save": {
+              "NOTIF_COMMENT_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "25b",
+      "title": "Alice has post_comment from Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=comments&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "post_comment",
+            "actor._id": "<BOB_ID>",
+            "comment._id": "<NOTIF_COMMENT_ID>",
+            "comment.text": "Bob on the lab entry",
+            "entry.title": "Lab entry one"
+          }
+        }
+      }
+    },
+    {
+      "step": "26a",
+      "title": "Carol comments on the journal",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "POST",
+              "path": "/api/comments",
+              "body": {
+                "journalId": "<NOTIF_JOURNAL_ID>",
+                "text": "Carol on the lab journal"
+              },
+              "expect": {
+                "status": 201
+              },
+              "save": {
+                "NOTIF_JOURNAL_COMMENT_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journal_comment"
+            },
+            "json": {
+              "notification.type": "journal_comment",
+              "notification.entry": null,
+              "notification.comment.text": "Carol on the lab journal",
+              "notification.actor._id": "<CAROL_ID>"
+            },
+            "save": {
+              "NOTIF_JOURNAL_COMMENT_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "26b",
+      "title": "Alice has journal_comment from Carol",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=comments&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journal_comment",
+            "actor._id": "<CAROL_ID>",
+            "entry": null,
+            "comment._id": "<NOTIF_JOURNAL_COMMENT_ID>",
+            "comment.text": "Carol on the lab journal"
+          }
+        }
+      }
+    },
+    {
+      "step": "27a",
+      "title": "Alice replies to Bob",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/comments/<NOTIF_COMMENT_ID>/replies",
+              "body": {
+                "text": "Alice replies to Bob"
+              },
+              "expect": {
+                "status": 201,
+                "message": "Your reply was added"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "comment_reply"
+            },
+            "json": {
+              "notification.type": "comment_reply",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.comment.text": "Alice replies to Bob",
+              "notification.parentComment.text": "Bob on the lab entry",
+              "notification.parentComment.isYours": true
+            },
+            "save": {
+              "BOB_REPLY_ALICE_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Alice receives nothing for her own reply."
+    },
+    {
+      "step": "27b",
+      "title": "Bob has comment_reply from Alice",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "comment_reply",
+            "actor._id": "<ALICE_ID>",
+            "comment.text": "Alice replies to Bob",
+            "parentComment.isYours": true
+          }
+        }
+      }
+    },
+    {
+      "step": "27c",
+      "title": "Alice has no row for her own reply",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "comment.text": "Alice replies to Bob"
+          }
+        }
+      }
+    },
+    {
+      "step": "28a",
+      "title": "Carol replies in the same thread",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "POST",
+              "path": "/api/comments/<NOTIF_COMMENT_ID>/replies",
+              "body": {
+                "text": "Carol joins the thread"
+              },
+              "expect": {
+                "status": 201
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "comment_reply"
+            },
+            "json": {
+              "notification.type": "comment_reply",
+              "notification.actor._id": "<CAROL_ID>",
+              "notification.comment.text": "Carol joins the thread",
+              "notification.parentComment.isYours": true
+            },
+            "save": {
+              "BOB_REPLY_CAROL_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "comment_reply"
+            },
+            "json": {
+              "notification.type": "comment_reply",
+              "notification.actor._id": "<CAROL_ID>",
+              "notification.comment.text": "Carol joins the thread",
+              "notification.parentComment.isYours": false
+            },
+            "save": {
+              "ALICE_REPLY_CAROL_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Alice replied in this thread before, so her parentComment.isYours is false. Carol receives nothing."
+    },
+    {
+      "step": "28b",
+      "title": "Bob has comment_reply from Carol",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "comment_reply",
+            "actor._id": "<CAROL_ID>",
+            "comment.text": "Carol joins the thread",
+            "parentComment.isYours": true
+          }
+        }
+      }
+    },
+    {
+      "step": "28c",
+      "title": "Alice has comment_reply from Carol",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "comment_reply",
+            "actor._id": "<CAROL_ID>",
+            "comment.text": "Carol joins the thread",
+            "parentComment.isYours": false
+          }
+        }
+      }
+    },
+    {
+      "step": "28d",
+      "title": "Carol has no row for her own reply",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "comment.text": "Carol joins the thread"
+          }
+        }
+      }
+    },
+    {
+      "step": "29a",
+      "title": "Bob's Replies filter lists Carol's reply, then Alice's reply",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.comment.text": "Carol joins the thread",
+          "data.0.actor._id": "<CAROL_ID>",
+          "data.1.comment.text": "Alice replies to Bob",
+          "data.1.actor._id": "<ALICE_ID>"
+        }
+      }
+    },
+    {
+      "step": "29b",
+      "title": "Alice's Comments filter lists both comments and no replies",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=comments&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": [
+            {
+              "type": "journal_comment",
+              "comment._id": "<NOTIF_JOURNAL_COMMENT_ID>"
+            },
+            {
+              "type": "post_comment",
+              "comment._id": "<NOTIF_COMMENT_ID>"
+            }
+          ]
+        },
+        "hasNo": {
+          "data": {
+            "type": "comment_reply"
+          }
+        }
+      }
+    },
+    {
+      "step": "30a",
+      "title": "Alice turns comments off on the entry",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/entries/<NOTIF_ENTRY_ID>",
+              "body": {
+                "commentsAllowed": false
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nobody receives notification:remove."
+    },
+    {
+      "step": "30b",
+      "title": "Bob's post_comment is still listed",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=comments&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "post_comment",
+            "comment._id": "<NOTIF_COMMENT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "30c",
+      "title": "Alice turns comments back on",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/entries/<NOTIF_ENTRY_ID>",
+      "body": {
+        "commentsAllowed": true
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "step": "31a",
+      "title": "Alice hides Bob's comment",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/comments/hide/<NOTIF_COMMENT_ID>",
+              "body": {
+                "isHidden": true
+              },
+              "expect": {
+                "status": 200,
+                "message": "This comment and its replies are now hidden from readers"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "has": {
+              "ids": [
+                {
+                  "": "<NOTIF_COMMENT_ROW_ID>"
+                },
+                {
+                  "": "<ALICE_REPLY_CAROL_ROW_ID>"
+                }
+              ]
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "has": {
+              "ids": [
+                {
+                  "": "<BOB_REPLY_ALICE_ROW_ID>"
+                },
+                {
+                  "": "<BOB_REPLY_CAROL_ROW_ID>"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "note": "Alice loses her post_comment and her comment_reply from Carol. Bob loses his two comment_reply rows."
+    },
+    {
+      "step": "31b",
+      "title": "No notification row is left about the hidden comment or its replies",
+      "db": {
+        "model": "Notification",
+        "op": "count",
+        "filter": {
+          "$or": [
+            {
+              "commentId": "<NOTIF_COMMENT_ID>"
+            },
+            {
+              "parentCommentId": "<NOTIF_COMMENT_ID>"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "json": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "step": "31c",
+      "title": "Alice no longer sees post_comment",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=comments&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "comment._id": "<NOTIF_COMMENT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "31d",
+      "title": "Alice no longer sees Carol's reply",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "comment.text": "Carol joins the thread"
+          }
+        }
+      }
+    },
+    {
+      "step": "31e",
+      "title": "Bob no longer sees his two replies",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=replies&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "comment.text": "Alice replies to Bob"
+            },
+            {
+              "comment.text": "Carol joins the thread"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "31f",
+      "title": "Alice shows the comment again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/comments/hide/<NOTIF_COMMENT_ID>",
+              "body": {
+                "isHidden": false
+              },
+              "expect": {
+                "status": 200,
+                "message": "This comment is visible to readers again"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          }
+        ]
+      },
+      "note": "Showing a comment again restores nothing."
+    },
+    {
+      "step": "31g",
+      "title": "Nothing comes back",
+      "db": {
+        "model": "Notification",
+        "op": "count",
+        "filter": {
+          "$or": [
+            {
+              "commentId": "<NOTIF_COMMENT_ID>"
+            },
+            {
+              "parentCommentId": "<NOTIF_COMMENT_ID>"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "json": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "step": "32a",
+      "title": "Carol deletes her journal comment",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "DELETE",
+              "path": "/api/comments/<NOTIF_JOURNAL_COMMENT_ID>",
+              "expect": {
+                "status": 200,
+                "message": "Your comment was deleted"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<NOTIF_JOURNAL_COMMENT_ROW_ID>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "32b",
+      "title": "Alice's journal_comment row is gone",
+      "db": {
+        "model": "Notification",
+        "op": "count",
+        "filter": {
+          "commentId": "<NOTIF_JOURNAL_COMMENT_ID>"
+        }
+      },
+      "expect": {
+        "json": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "step": "32c",
+      "title": "Alice no longer lists journal_comment",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=comments&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "comment._id": "<NOTIF_JOURNAL_COMMENT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "33a",
+      "title": "Bob likes the entry",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "step": "33b",
+      "title": "Carol likes the entry",
+      "as": "Carol",
+      "method": "POST",
+      "path": "/api/entries/<NOTIF_ENTRY_ID>/like",
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "step": "33w",
+      "title": "Wait for the background notification work",
+      "socket": {
+        "actions": [
+          {
+            "wait": 400
+          }
+        ]
+      }
+    },
+    {
+      "step": "33c",
+      "title": "Alice has a like row with Carol and Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=1",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "post_likes",
+          "data.0.actors.0._id": "<CAROL_ID>",
+          "data.0.actors.1._id": "<BOB_ID>",
+          "data.0.actorCount": 2
+        }
+      },
+      "save": {
+        "NOTIF_LIKES_2_ID": "data.0._id"
+      }
+    },
+    {
+      "step": "33d",
+      "title": "Bob comments on the entry again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/comments",
+              "body": {
+                "entryId": "<NOTIF_ENTRY_ID>",
+                "text": "Bob comments again"
+              },
+              "expect": {
+                "status": 201
+              },
+              "save": {
+                "NOTIF_COMMENT_2_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "post_comment"
+            },
+            "json": {
+              "notification.type": "post_comment",
+              "notification.actor._id": "<BOB_ID>",
+              "notification.comment.text": "Bob comments again"
+            },
+            "save": {
+              "NOTIF_COMMENT_2_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "33e",
+      "title": "Alice has post_comment from Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "post_comment",
+            "comment._id": "<NOTIF_COMMENT_2_ID>",
+            "actor._id": "<BOB_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "33f",
+      "title": "Alice blocks Bob",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/blocks/<BOB_ID>",
+              "expect": {
+                "status": 200,
+                "message": "User blocked successfully!"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<NOTIF_COMMENT_2_ROW_ID>"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification._id": "<NOTIF_LIKES_2_ID>"
+            },
+            "json": {
+              "notification._id": "<NOTIF_LIKES_2_ID>",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.actorCount": 2
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification.type": "journey_followed",
+              "notification.journal._id": "<NOTIF_JOURNAL_ID>"
+            },
+            "json": {
+              "notification.type": "journey_followed",
+              "notification.actors": [],
+              "notification.actorCount": 1,
+              "notification.journal._id": "<NOTIF_JOURNAL_ID>"
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "has": {
+              "ids": [
+                {
+                  "": "<BOB_ENTRY_ROW_ID>"
+                },
+                {
+                  "": "<BOB_DRAFT_ROW_ID>"
+                },
+                {
+                  "": "<BOB_COMPLETED_ROW_ID>"
+                },
+                {
+                  "": "<BOB_APPROVED_ROW_ID>"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "note": "Alice: Bob's new post_comment goes, Bob's face leaves the like row (the count stays 2), and journey_followed shows no face (the count stays 1). Bob: every row Alice caused goes (journey_entry, journey_completed, follow_approved)."
+    },
+    {
+      "step": "33g",
+      "title": "Bob's comment row is gone, and the like row shows Carol only, with a count of 2",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "comment._id": "<NOTIF_COMMENT_2_ID>"
+            },
+            {
+              "actors.0._id": "<BOB_ID>"
+            },
+            {
+              "actors.1._id": "<BOB_ID>"
+            }
+          ]
+        },
+        "has": {
+          "data": {
+            "_id": "<NOTIF_LIKES_2_ID>",
+            "actors.0._id": "<CAROL_ID>",
+            "actorCount": 2
+          }
+        }
+      }
+    },
+    {
+      "step": "33h",
+      "title": "The journey_followed row hides Bob's face and keeps the count of 1",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journey_followed",
+            "journal._id": "<NOTIF_JOURNAL_ID>",
+            "actors": [],
+            "actorCount": 1
+          }
+        }
+      }
+    },
+    {
+      "step": "33i",
+      "title": "Bob has no row that Alice caused",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "type": "journey_entry",
+              "actor._id": "<ALICE_ID>"
+            },
+            {
+              "type": "journey_completed",
+              "actor._id": "<ALICE_ID>"
+            },
+            {
+              "type": "follow_approved",
+              "actor._id": "<ALICE_ID>"
+            },
+            {
+              "actor._id": "<ALICE_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "33j",
+      "title": "Alice unblocks Bob",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "DELETE",
+              "path": "/api/blocks/<BOB_ID>",
+              "expect": {
+                "status": 200,
+                "message": "User un-blocked successfully!"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nothing comes back."
+    },
+    {
+      "step": "33k",
+      "title": "Nothing comes back for Bob",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "actor._id": "<ALICE_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "33l",
+      "title": "Nothing comes back for Alice",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=posts&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "comment._id": "<NOTIF_COMMENT_2_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "34a",
+      "title": "Alice takes the first unread notification",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=unread&limit=1",
+      "expect": {
+        "status": 200,
+        "min": {
+          "unreadCount": 1
+        },
+        "minLength": {
+          "data": 1
+        }
+      },
+      "save": {
+        "ONE_NOTIFICATION_ID": "data.0._id",
+        "ALICE_UNREAD_BEFORE": "unreadCount"
+      }
+    },
+    {
+      "step": "34b",
+      "title": "Alice marks it read",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/notifications/<ONE_NOTIFICATION_ID>/read",
+              "expect": {
+                "status": 200,
+                "message": "Notification marked as read",
+                "json": {
+                  "data.isRead": true,
+                  "data.unreadCount": "<ALICE_UNREAD_BEFORE-1>",
+                  "data._id": "<ONE_NOTIFICATION_ID>"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:read",
+            "json": {
+              "ids": [
+                "<ONE_NOTIFICATION_ID>"
+              ],
+              "all": false,
+              "unreadCount": "<ALICE_UNREAD_BEFORE-1>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "34c",
+      "title": "The row is still in the list, now read",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "_id": "<ONE_NOTIFICATION_ID>",
+            "isRead": true
+          }
+        },
+        "json": {
+          "unreadCount": "<ALICE_UNREAD_BEFORE-1>"
+        }
+      }
+    },
+    {
+      "step": "34d",
+      "title": "Alice marks it read a second time",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/notifications/<ONE_NOTIFICATION_ID>/read",
+              "expect": {
+                "status": 200,
+                "message": "Notification marked as read",
+                "json": {
+                  "data.isRead": true,
+                  "data.unreadCount": "<ALICE_UNREAD_BEFORE-1>"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:read",
+            "none": true
+          }
+        ]
+      },
+      "note": "No second notification:read."
+    },
+    {
+      "step": "34e",
+      "title": "Bob cannot mark Alice's notification",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/notifications/<ONE_NOTIFICATION_ID>/read",
+      "expect": {
+        "status": 404,
+        "message": "Notification not found"
+      }
+    },
+    {
+      "step": "35a",
+      "title": "Alice reads her counts before",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications/counts",
+      "expect": {
+        "status": 200,
+        "message": "Notification counts"
+      },
+      "save": {
+        "ALICE_POSTS_UNREAD_BEFORE": "data.counts.posts.unread"
+      }
+    },
+    {
+      "step": "35b",
+      "title": "Alice marks only the Journals filter read",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/notifications/read-all",
+              "body": {
+                "filter": "journals"
+              },
+              "expect": {
+                "status": 200,
+                "message": "Notifications marked as read"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:read",
+            "json": {
+              "all": true,
+              "filter": "journals",
+              "ids": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "35c",
+      "title": "Journals has nothing unread, Posts is unchanged",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications/counts",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.counts.journals.unread": 0,
+          "data.counts.posts.unread": "<ALICE_POSTS_UNREAD_BEFORE>"
+        }
+      }
+    },
+    {
+      "step": "36a",
+      "title": "Alice reads the first page of one row",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?limit=1",
+      "expect": {
+        "status": 200,
+        "length": {
+          "data": 1
+        },
+        "type": {
+          "nextCursor": "string"
+        }
+      },
+      "save": {
+        "CURSOR": "nextCursor",
+        "FIRST_PAGE_ID": "data.0._id"
+      }
+    },
+    {
+      "step": "36b",
+      "title": "The next page has an older row",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?limit=1&before=<CURSOR>",
+      "expect": {
+        "status": 200,
+        "length": {
+          "data": 1
+        },
+        "hasNo": {
+          "data": {
+            "_id": "<FIRST_PAGE_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "36c",
+      "title": "The last page has no cursor",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=50",
+      "expect": {
+        "status": 200,
+        "json": {
+          "nextCursor": null
+        }
+      },
+      "note": "Alice has only a few connection rows, so one page of 50 is the last page."
+    },
+    {
+      "step": "37a",
+      "title": "Alice adds an entry to Notification Circle",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>/entries",
+              "body": {
+                "newChapter": "Later",
+                "type": "journal",
+                "title": "Circle entry",
+                "preview": "Circle preview",
+                "body": "Circle body.",
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 201
+              },
+              "save": {
+                "NOTIF_CIRCLE_ENTRY_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_entry"
+            },
+            "json": {
+              "notification.type": "journey_entry",
+              "notification.entry._id": "<NOTIF_CIRCLE_ENTRY_ID>",
+              "notification.entry.title": "Circle entry"
+            },
+            "save": {
+              "DAVE_CIRCLE_ENTRY_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_entry"
+            },
+            "json": {
+              "notification.type": "journey_entry",
+              "notification.entry._id": "<NOTIF_CIRCLE_ENTRY_ID>",
+              "notification.entry.title": "Circle entry"
+            },
+            "save": {
+              "BOB_CIRCLE_ENTRY_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "37b",
+      "title": "Dave has journey_entry",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journey_entry",
+            "entry._id": "<NOTIF_CIRCLE_ENTRY_ID>",
+            "entry.title": "Circle entry"
+          }
+        }
+      }
+    },
+    {
+      "step": "37c",
+      "title": "Bob has journey_entry",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journey_entry",
+          "data.0.entry._id": "<NOTIF_CIRCLE_ENTRY_ID>",
+          "data.0.entry.title": "Circle entry"
+        }
+      }
+    },
+    {
+      "step": "37d",
+      "title": "Alice makes Notification Circle friends-only",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>",
+              "body": {
+                "visibility": "friends"
+              },
+              "expect": {
+                "status": 200,
+                "message": "Journal updated successfully"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_APPROVED_ROW_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_CIRCLE_ENTRY_ROW_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_removed"
+            },
+            "json": {
+              "notification.type": "follow_removed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<NOTIF_SELECTED_ID>",
+              "notification.journal.title": "Notification Circle"
+            },
+            "save": {
+              "DAVE_CIRCLE_REMOVED_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      },
+      "note": "Dave is not Alice's friend, so he is removed from the followers. The code removes his follow_approved and journey_entry rows at once and writes a follow_removed row. The document says nobody receives notification:remove yet."
+    },
+    {
+      "step": "37e",
+      "title": "Dave does not list journey_entry or follow_approved for Notification Circle",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "type": "journey_entry",
+              "journal._id": "<NOTIF_SELECTED_ID>"
+            },
+            {
+              "type": "follow_approved",
+              "journal._id": "<NOTIF_SELECTED_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "38",
+      "title": "The sidebar summary",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications/summary",
+      "expect": {
+        "status": 200,
+        "message": "Notification summary",
+        "matches": {
+          "data.weekStart": "^\\d{4}-\\d{2}-\\d{2}T"
+        },
+        "type": {
+          "data.newConnections": "object",
+          "data.newConnections.count": "number",
+          "data.newConnections.people": "array",
+          "data.newFollowers": "number",
+          "data.recentReplies": "array"
+        },
+        "maxLength": {
+          "data.newConnections.people": 5,
+          "data.recentReplies": 3
+        },
+        "min": {
+          "data.newFollowers": 1,
+          "data.mostActiveJourney.entryCount": 2
+        },
+        "exists": [
+          "data.mostActiveJourney._id",
+          "data.mostActiveJourney.title"
+        ],
+        "hasNo": {
+          "data.recentReplies": {
+            "type": "post_comment"
+          }
+        }
+      },
+      "note": "mostActiveJourney is Notification Lab with 2 entries, unless an earlier section wrote more this week. newFollowers holds at least Bob on Notification Lab."
+    },
+    {
+      "step": "39a",
+      "title": "Alice deletes Notification Lab",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "DELETE",
+              "path": "/api/journals/<NOTIF_JOURNAL_ID>",
+              "expect": {
+                "status": 200,
+                "message": "Journal and all associated data deleted successfully"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "has": {
+              "ids": [
+                {
+                  "": "<NOTIF_LIKES_2_ID>"
+                },
+                {
+                  "": "<LAB_FOLLOWED_ID>"
+                }
+              ]
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journal_deleted",
+              "notification.journalTitle": "Notification Lab"
+            },
+            "json": {
+              "notification.type": "journal_deleted",
+              "notification.actor": null,
+              "notification.journal": null,
+              "notification.journalTitle": "Notification Lab"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Alice loses the like row and her journey_followed row. Bob's other rows about the journal were already removed by the block in step 33, so only the journal_deleted row reaches him. Carol and Dave do not follow it."
+    },
+    {
+      "step": "39b",
+      "title": "No notification row is left about Notification Lab",
+      "db": {
+        "model": "Notification",
+        "op": "count",
+        "filter": {
+          "journalId": "<NOTIF_JOURNAL_ID>"
+        }
+      },
+      "expect": {
+        "json": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "step": "39c",
+      "title": "Alice's like row and journey_followed row are gone",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "_id": "<LAB_FOLLOWED_ID>"
+            },
+            {
+              "_id": "<NOTIF_LIKES_2_ID>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "39d",
+      "title": "Bob has journal_deleted",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journal_deleted",
+          "data.0.actor": null,
+          "data.0.journal": null,
+          "data.0.journalTitle": "Notification Lab"
+        },
+        "exists": [
+          "data.0.authorName"
+        ],
+        "type": {
+          "data.0.authorName": "string"
+        }
+      },
+      "note": "authorName is Alice's full name."
+    },
+    {
+      "step": "39e",
+      "title": "Carol and Dave have no journal_deleted row",
+      "requests": [
+        {
+          "as": "Carol",
+          "method": "GET",
+          "path": "/api/notifications?filter=journals&limit=50",
+          "expect": {
+            "status": 200,
+            "hasNo": {
+              "data": {
+                "type": "journal_deleted",
+                "journalTitle": "Notification Lab"
+              }
+            }
+          }
+        },
+        {
+          "as": "Dave",
+          "method": "GET",
+          "path": "/api/notifications?filter=journals&limit=50",
+          "expect": {
+            "status": 200,
+            "hasNo": {
+              "data": {
+                "type": "journal_deleted",
+                "journalTitle": "Notification Lab"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "step": "39f",
+      "title": "Alice deletes Notification Circle",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "DELETE",
+              "path": "/api/journals/<NOTIF_SELECTED_ID>",
+              "expect": {
+                "status": 200,
+                "message": "Journal and all associated data deleted successfully"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<CIRCLE_SUMMARY_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_CIRCLE_REMOVED_ROW_ID>"
+            }
+          }
+        ]
+      },
+      "note": "Alice loses the approval summary from step 16. The document says Dave receives nothing, because step 37 already removed his rows. The code wrote him a follow_removed row at step 37, and the delete removes every row about the journal, so he receives notification:remove for it. Bob's rows are not asserted: whether he lost access at step 37 depends on whether he is Alice's friend."
+    },
+    {
+      "step": "39g",
+      "title": "No notification row is left about Notification Circle",
+      "db": {
+        "model": "Notification",
+        "op": "count",
+        "filter": {
+          "journalId": "<NOTIF_SELECTED_ID>"
+        }
+      },
+      "expect": {
+        "json": {
+          "count": 0
+        }
+      }
+    },
+    {
+      "step": "39h",
+      "title": "Alice's approval summary for Notification Circle is gone",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<CIRCLE_SUMMARY_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "39i",
+      "title": "Bob's journey_entry from step 37 is gone",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "_id": "<BOB_CIRCLE_ENTRY_ROW_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "39j",
+      "title": "Dave has no journal_deleted row for Notification Circle",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "journal_deleted",
+            "journalTitle": "Notification Circle"
+          }
+        }
+      }
+    },
+    {
+      "step": "40a",
+      "title": "Alice creates Notification Vault",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/journals",
+      "body": {
+        "title": "Notification Vault",
+        "about": "Journal that goes private",
+        "category": "Career",
+        "visibility": "selected",
+        "commentsAllowed": true,
+        "chapters": [
+          "Vault"
+        ]
+      },
+      "expect": {
+        "status": 201,
+        "message": "Journal created successfully"
+      },
+      "save": {
+        "VAULT_ID": "data._id"
+      }
+    },
+    {
+      "step": "40b",
+      "title": "Bob asks to follow the vault",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/journals/<VAULT_ID>/follow",
+              "expect": {
+                "status": 201,
+                "json": {
+                  "data.status": "pending"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_request"
+            },
+            "json": {
+              "notification.type": "follow_request",
+              "notification.actors.0._id": "<BOB_ID>",
+              "notification.journal._id": "<VAULT_ID>"
+            },
+            "save": {
+              "VAULT_BOB_REQUEST_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "40c",
+      "title": "Alice approves Bob",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<VAULT_ID>/followers/<BOB_ID>",
+              "body": {
+                "status": "active"
+              },
+              "expect": {
+                "status": 200,
+                "messageMatches": "^.+ can now follow 'Notification Vault'$"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved"
+            },
+            "json": {
+              "notification.type": "follow_approved",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.journal.title": "Notification Vault"
+            },
+            "save": {
+              "BOB_VAULT_APPROVED_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<VAULT_BOB_REQUEST_ROW_ID>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "40d",
+      "title": "Bob has follow_approved for Notification Vault",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "follow_approved",
+            "journal._id": "<VAULT_ID>",
+            "journal.title": "Notification Vault"
+          }
+        }
+      }
+    },
+    {
+      "step": "40e",
+      "title": "Alice's follow_request row is gone",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "follow_request",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "40f",
+      "title": "Carol asks to follow the vault",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "POST",
+              "path": "/api/journals/<VAULT_ID>/follow",
+              "expect": {
+                "status": 201,
+                "json": {
+                  "data.status": "pending"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_request"
+            },
+            "json": {
+              "notification.type": "follow_request",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.journal._id": "<VAULT_ID>"
+            },
+            "save": {
+              "VAULT_CAROL_REQUEST_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "40g",
+      "title": "Alice has a new follow_request with Carol",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_request",
+          "data.0.actors.0._id": "<CAROL_ID>",
+          "data.0.journal._id": "<VAULT_ID>"
+        }
+      }
+    },
+    {
+      "step": "40h",
+      "title": "Alice makes the vault public",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<VAULT_ID>",
+              "body": {
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<VAULT_CAROL_REQUEST_ROW_ID>"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved_summary"
+            },
+            "json": {
+              "notification.type": "follow_approved_summary",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.actorCount": 1,
+              "notification.journal._id": "<VAULT_ID>"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved"
+            },
+            "json": {
+              "notification.type": "follow_approved",
+              "notification.journal._id": "<VAULT_ID>"
+            },
+            "save": {
+              "CAROL_VAULT_APPROVED_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Bob is already approved and receives nothing."
+    },
+    {
+      "step": "40i",
+      "title": "Alice's follow_request is gone, and she has follow_approved_summary with Carol",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "follow_request",
+            "journal._id": "<VAULT_ID>"
+          }
+        },
+        "json": {
+          "data.0.type": "follow_approved_summary",
+          "data.0.actors.0._id": "<CAROL_ID>",
+          "data.0.actorCount": 1,
+          "data.0.journal._id": "<VAULT_ID>"
+        }
+      }
+    },
+    {
+      "step": "40j",
+      "title": "Carol has follow_approved",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "follow_approved",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "40k",
+      "title": "Dave follows the public vault",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "POST",
+              "path": "/api/journals/<VAULT_ID>/follow",
+              "expect": {
+                "status": 201
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_followed"
+            },
+            "json": {
+              "notification.type": "journey_followed",
+              "notification.actors.0._id": "<DAVE_ID>",
+              "notification.actorCount": 1,
+              "notification.journal._id": "<VAULT_ID>"
+            },
+            "save": {
+              "VAULT_FOLLOWED_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "40l",
+      "title": "Alice has journey_followed with Dave",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journey_followed",
+          "data.0.actors.0._id": "<DAVE_ID>",
+          "data.0.actorCount": 1,
+          "data.0.journal._id": "<VAULT_ID>"
+        }
+      }
+    },
+    {
+      "step": "40m",
+      "title": "Alice adds a public entry to the vault",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "POST",
+              "path": "/api/journals/<VAULT_ID>/entries",
+              "body": {
+                "newChapter": "Vault",
+                "type": "journal",
+                "title": "Vault entry",
+                "preview": "Vault preview",
+                "body": "Vault body.",
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 201
+              },
+              "save": {
+                "VAULT_ENTRY_ID": "data._id"
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_entry"
+            },
+            "json": {
+              "notification.type": "journey_entry",
+              "notification.entry._id": "<VAULT_ENTRY_ID>",
+              "notification.entry.title": "Vault entry"
+            },
+            "save": {
+              "BOB_VAULT_ENTRY_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_entry"
+            },
+            "json": {
+              "notification.type": "journey_entry",
+              "notification.entry._id": "<VAULT_ENTRY_ID>",
+              "notification.entry.title": "Vault entry"
+            },
+            "save": {
+              "CAROL_VAULT_ENTRY_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_entry"
+            },
+            "json": {
+              "notification.type": "journey_entry",
+              "notification.entry._id": "<VAULT_ENTRY_ID>",
+              "notification.entry.title": "Vault entry"
+            },
+            "save": {
+              "DAVE_VAULT_ENTRY_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "41a",
+      "title": "Alice makes the vault private",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<VAULT_ID>",
+              "body": {
+                "visibility": "private"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "has": {
+              "ids": [
+                {
+                  "": "<BOB_VAULT_ENTRY_ROW_ID>"
+                },
+                {
+                  "": "<BOB_VAULT_APPROVED_ROW_ID>"
+                }
+              ]
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_removed"
+            },
+            "json": {
+              "notification.type": "follow_removed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.journal.title": "Notification Vault"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:remove",
+            "has": {
+              "ids": [
+                {
+                  "": "<CAROL_VAULT_ENTRY_ROW_ID>"
+                },
+                {
+                  "": "<CAROL_VAULT_APPROVED_ROW_ID>"
+                }
+              ]
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_removed"
+            },
+            "json": {
+              "notification.type": "follow_removed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.journal.title": "Notification Vault"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_VAULT_ENTRY_ROW_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_removed"
+            },
+            "json": {
+              "notification.type": "follow_removed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.journal.title": "Notification Vault"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<VAULT_FOLLOWED_ROW_ID>"
+            }
+          }
+        ]
+      },
+      "note": "Bob and Carol lose journey_entry and follow_approved. Dave loses journey_entry. All three get follow_removed. Alice loses her journey_followed row. Her follow_approved_summary stays."
+    },
+    {
+      "step": "41b",
+      "title": "Bob lost the entry and approval rows, and has follow_removed",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "type": "journey_entry",
+              "journal._id": "<VAULT_ID>"
+            },
+            {
+              "type": "follow_approved",
+              "journal._id": "<VAULT_ID>"
+            }
+          ]
+        },
+        "has": {
+          "data": {
+            "type": "follow_removed",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<VAULT_ID>",
+            "journal.title": "Notification Vault"
+          }
+        }
+      }
+    },
+    {
+      "step": "41c",
+      "title": "Carol lost the entry and approval rows, and has follow_removed",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "type": "journey_entry",
+              "journal._id": "<VAULT_ID>"
+            },
+            {
+              "type": "follow_approved",
+              "journal._id": "<VAULT_ID>"
+            }
+          ]
+        },
+        "has": {
+          "data": {
+            "type": "follow_removed",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<VAULT_ID>",
+            "journal.title": "Notification Vault"
+          }
+        }
+      }
+    },
+    {
+      "step": "41d",
+      "title": "Dave lost the entry and approval rows, and has follow_removed",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": [
+            {
+              "type": "journey_entry",
+              "journal._id": "<VAULT_ID>"
+            },
+            {
+              "type": "follow_approved",
+              "journal._id": "<VAULT_ID>"
+            }
+          ]
+        },
+        "has": {
+          "data": {
+            "type": "follow_removed",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<VAULT_ID>",
+            "journal.title": "Notification Vault"
+          }
+        }
+      }
+    },
+    {
+      "step": "41e",
+      "title": "Alice's journey_followed row is gone, and her approval summary stays",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "journey_followed",
+            "journal._id": "<VAULT_ID>"
+          }
+        },
+        "has": {
+          "data": {
+            "type": "follow_approved_summary",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "41f",
+      "title": "Bob's list starts with follow_removed",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>"
+        }
+      },
+      "note": "The follow_removed row is not removed on read, even though Bob can no longer read the journal."
+    },
+    {
+      "step": "42a",
+      "title": "Alice makes the vault public again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<VAULT_ID>",
+              "body": {
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nobody receives notification:new, :update or :remove."
+    },
+    {
+      "step": "42b",
+      "title": "Bob's list is unchanged",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>"
+        },
+        "hasNo": {
+          "data": {
+            "type": "journal_access_changed",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "42c",
+      "title": "Carol's list is unchanged",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>"
+        },
+        "hasNo": {
+          "data": {
+            "type": "journal_access_changed",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "42d",
+      "title": "Dave's list is unchanged",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>"
+        },
+        "hasNo": {
+          "data": {
+            "type": "journal_access_changed",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "42e",
+      "title": "Alice's list is unchanged",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "journey_followed",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      }
+    },
+    {
+      "step": "42f",
+      "title": "The vault entry stays private",
+      "db": {
+        "model": "Entry",
+        "op": "find",
+        "filter": {
+          "_id": "<VAULT_ENTRY_ID>"
+        }
+      },
+      "expect": {
+        "json": {
+          "data.visibility": "private"
+        }
+      }
+    },
+    {
+      "step": "43a",
+      "title": "Bob follows the vault again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Bob",
+              "method": "POST",
+              "path": "/api/journals/<VAULT_ID>/follow",
+              "expect": {
+                "status": 201
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journey_followed"
+            },
+            "json": {
+              "notification.type": "journey_followed",
+              "notification.actors.0._id": "<BOB_ID>",
+              "notification.actorCount": 1,
+              "notification.journal._id": "<VAULT_ID>"
+            }
+          }
+        ]
+      },
+      "note": "The first follow creates the row."
+    },
+    {
+      "step": "43b",
+      "title": "Alice has journey_followed with Bob",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journey_followed",
+          "data.0.actors.0._id": "<BOB_ID>",
+          "data.0.actorCount": 1,
+          "data.0.journal._id": "<VAULT_ID>"
+        }
+      }
+    },
+    {
+      "step": "43c",
+      "title": "Carol follows the vault again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Carol",
+              "method": "POST",
+              "path": "/api/journals/<VAULT_ID>/follow",
+              "expect": {
+                "status": 201
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification.type": "journey_followed",
+              "notification.journal._id": "<VAULT_ID>"
+            },
+            "json": {
+              "notification.type": "journey_followed",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.actorCount": 2,
+              "notification.journal._id": "<VAULT_ID>"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Later follows update the same row."
+    },
+    {
+      "step": "43d",
+      "title": "Dave follows the vault again",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "POST",
+              "path": "/api/journals/<VAULT_ID>/follow",
+              "expect": {
+                "status": 201
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification.type": "journey_followed",
+              "notification.journal._id": "<VAULT_ID>"
+            },
+            "json": {
+              "notification.type": "journey_followed",
+              "notification.actors.0._id": "<DAVE_ID>",
+              "notification.actorCount": 3,
+              "notification.journal._id": "<VAULT_ID>"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      }
+    },
+    {
+      "step": "43e",
+      "title": "The journey_followed row ends with actorCount 3",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journey_followed",
+          "data.0.actorCount": 3,
+          "data.0.journal._id": "<VAULT_ID>"
+        }
+      }
+    },
+    {
+      "step": "44a",
+      "title": "Alice makes the vault subscribed",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<VAULT_ID>",
+              "body": {
+                "visibility": "subscribed"
+              },
+              "expect": {
+                "status": 200,
+                "json": {
+                  "data.followerCount": 3
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journal_access_changed"
+            },
+            "json": {
+              "notification.type": "journal_access_changed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.journal.title": "Notification Vault",
+              "notification.change": {
+                "from": "public",
+                "to": "subscribed",
+                "access": "lost"
+              }
+            },
+            "save": {
+              "BOB_ACCESS_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journal_access_changed"
+            },
+            "json": {
+              "notification.type": "journal_access_changed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.journal.title": "Notification Vault",
+              "notification.change": {
+                "from": "public",
+                "to": "subscribed",
+                "access": "lost"
+              }
+            },
+            "save": {
+              "CAROL_ACCESS_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "journal_access_changed"
+            },
+            "json": {
+              "notification.type": "journal_access_changed",
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.journal.title": "Notification Vault",
+              "notification.change": {
+                "from": "public",
+                "to": "subscribed",
+                "access": "lost"
+              }
+            },
+            "save": {
+              "DAVE_ACCESS_ROW_ID": "notification._id"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Every follow stays. Alice receives nothing."
+    },
+    {
+      "step": "44b",
+      "title": "Bob has journal_access_changed with access lost",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journal_access_changed",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<VAULT_ID>",
+            "journal.title": "Notification Vault",
+            "change": {
+              "from": "public",
+              "to": "subscribed",
+              "access": "lost"
+            }
+          }
+        }
+      }
+    },
+    {
+      "step": "44c",
+      "title": "Carol has journal_access_changed with access lost",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journal_access_changed",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<VAULT_ID>",
+            "journal.title": "Notification Vault",
+            "change": {
+              "from": "public",
+              "to": "subscribed",
+              "access": "lost"
+            }
+          }
+        }
+      }
+    },
+    {
+      "step": "44d",
+      "title": "Dave has journal_access_changed with access lost",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journal_access_changed",
+            "actor._id": "<ALICE_ID>",
+            "journal._id": "<VAULT_ID>",
+            "journal.title": "Notification Vault",
+            "change": {
+              "from": "public",
+              "to": "subscribed",
+              "access": "lost"
+            }
+          }
+        }
+      }
+    },
+    {
+      "step": "44e",
+      "title": "Alice has no journal_access_changed row",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "journal_access_changed"
+          }
+        }
+      }
+    },
+    {
+      "step": "44f",
+      "title": "Bob's list starts with journal_access_changed, and the follow_removed row is still there",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=10",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journal_access_changed",
+          "data.0.journal._id": "<VAULT_ID>"
+        },
+        "has": {
+          "data": {
+            "type": "follow_removed",
+            "journal._id": "<VAULT_ID>"
+          }
+        }
+      },
+      "note": "The follow_removed row has a change object, or null if it was written before the field existed."
+    },
+    {
+      "step": "45a",
+      "title": "Alice makes the vault friends-only",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<VAULT_ID>",
+              "body": {
+                "visibility": "friends"
+              },
+              "expect": {
+                "status": 200,
+                "json": {
+                  "data.followerCount": 1
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<BOB_ACCESS_ROW_ID>"
+            }
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "match": {
+              "notification.type": "follow_removed"
+            },
+            "json": {
+              "notification.type": "follow_removed",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.change": {
+                "from": "subscribed",
+                "to": "friends",
+                "access": "removed"
+              },
+              "notification.isRead": false
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<DAVE_ACCESS_ROW_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:update",
+            "match": {
+              "notification.type": "follow_removed"
+            },
+            "json": {
+              "notification.type": "follow_removed",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.change": {
+                "from": "subscribed",
+                "to": "friends",
+                "access": "removed"
+              },
+              "notification.isRead": false
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:update",
+            "match": {
+              "notification._id": "<CAROL_ACCESS_ROW_ID>"
+            },
+            "json": {
+              "notification._id": "<CAROL_ACCESS_ROW_ID>",
+              "notification.type": "journal_access_changed",
+              "notification.journal._id": "<VAULT_ID>",
+              "notification.change": {
+                "from": "subscribed",
+                "to": "friends",
+                "access": "regained"
+              },
+              "notification.isRead": false
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification.type": "journey_followed",
+              "notification.actorCount": 1,
+              "notification.journal._id": "<VAULT_ID>"
+            },
+            "json": {
+              "notification.type": "journey_followed",
+              "notification.actors.0._id": "<CAROL_ID>",
+              "notification.actorCount": 1,
+              "notification.journal._id": "<VAULT_ID>"
+            }
+          }
+        ]
+      },
+      "note": "Bob and Dave lose their access row and get their follow_removed row updated. Carol's access row is updated (access regained). Alice's journey_followed row shows Carol only."
+    },
+    {
+      "step": "45b",
+      "title": "Bob's access row is replaced by an updated follow_removed row",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "journal_access_changed",
+            "journal._id": "<VAULT_ID>"
+          }
+        },
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>",
+          "data.0.isRead": false,
+          "data.0.change": {
+            "from": "subscribed",
+            "to": "friends",
+            "access": "removed"
+          }
+        }
+      }
+    },
+    {
+      "step": "45c",
+      "title": "Dave's access row is replaced by an updated follow_removed row",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "hasNo": {
+          "data": {
+            "type": "journal_access_changed",
+            "journal._id": "<VAULT_ID>"
+          }
+        },
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>",
+          "data.0.isRead": false,
+          "data.0.change": {
+            "from": "subscribed",
+            "to": "friends",
+            "access": "removed"
+          }
+        }
+      }
+    },
+    {
+      "step": "45d",
+      "title": "Carol's journal_access_changed row is updated and shows access regained",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journal_access_changed",
+          "data.0.journal._id": "<VAULT_ID>",
+          "data.0.isRead": false,
+          "data.0.change": {
+            "from": "subscribed",
+            "to": "friends",
+            "access": "regained"
+          }
+        }
+      }
+    },
+    {
+      "step": "45e",
+      "title": "Alice's journey_followed row shows Carol only",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journey_followed",
+            "journal._id": "<VAULT_ID>",
+            "actors.0._id": "<CAROL_ID>",
+            "actorCount": 1
+          }
+        }
+      }
+    },
+    {
+      "step": "45f",
+      "title": "Carol has exactly one journal_access_changed row for the vault",
+      "db": {
+        "model": "Notification",
+        "op": "count",
+        "filter": {
+          "recipientId": "<CAROL_ID>",
+          "type": "journal_access_changed",
+          "journalId": "<VAULT_ID>"
+        }
+      },
+      "expect": {
+        "json": {
+          "count": 1
+        }
+      }
+    },
+    {
+      "step": "46a",
+      "title": "Alice makes the vault public from friends-only",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<VAULT_ID>",
+              "body": {
+                "visibility": "public"
+              },
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "bob",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "carol",
+            "event": "notification:remove",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:update",
+            "none": true
+          },
+          {
+            "client": "dave",
+            "event": "notification:remove",
+            "none": true
+          }
+        ]
+      },
+      "note": "Nobody receives notification:new, :update or :remove."
+    },
+    {
+      "step": "46b",
+      "title": "Carol keeps her row and gets nothing new",
+      "as": "Carol",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "journal_access_changed",
+          "data.0.journal._id": "<VAULT_ID>",
+          "data.0.change.access": "regained"
+        }
+      }
+    },
+    {
+      "step": "46c",
+      "title": "Bob gets nothing new",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>",
+          "data.0.change.access": "removed"
+        }
+      }
+    },
+    {
+      "step": "46d",
+      "title": "Dave gets nothing new",
+      "as": "Dave",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=5",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_removed",
+          "data.0.journal._id": "<VAULT_ID>",
+          "data.0.change.access": "removed"
+        }
+      }
+    },
+    {
+      "step": "46e",
+      "title": "Alice receives nothing",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "journey_followed",
+            "journal._id": "<VAULT_ID>",
+            "actorCount": 1
+          }
+        }
+      }
+    },
+    {
+      "step": "46f",
+      "title": "The four clients disconnect",
+      "socket": {
+        "actions": [
+          {
+            "disconnect": "alice"
+          },
+          {
+            "disconnect": "bob"
+          },
+          {
+            "disconnect": "carol"
+          },
+          {
+            "disconnect": "dave"
+          }
+        ]
+      }
+    }
+  ]
+}

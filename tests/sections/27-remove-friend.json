@@ -1,0 +1,175 @@
+{
+    "section": 27,
+    "title": "Alice removes Carol as a friend, then they connect again",
+    "notes": [
+        "The document says Carol gets 404 'Entry does not exist' for the friends entry (step 7 and the first two rows of its table). The code agrees."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Carol reads the friends-only entry",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "2",
+            "title": "Carol saves that entry",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>/save",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "3",
+            "title": "Carol comments on the friends journal",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<FRIENDS_JOURNAL_ID>", "text": "Friend comment" },
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "4",
+            "title": "Alice removes the friendship",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/requests/<CAROL_ID>/remove",
+            "expect": { "status": 200, "message": "Connection removed successfully!" }
+        },
+        {
+            "step": "5",
+            "title": "Alice sees the follow is gone",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.view": "full", "data.followerCount": 0 } }
+        },
+        {
+            "step": "5b",
+            "title": "Carol is not in the follower list of the friends journal",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/followers",
+            "expect": { "status": 200, "hasNo": { "data": { "user._id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "6",
+            "title": "Carol can no longer open the friends journal",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "7",
+            "title": "Carol can no longer open the friends entry",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Entry does not exist" },
+            "note": "The document says Entry does not exist, and so does the code."
+        },
+        {
+            "step": "7a",
+            "title": "Carol cannot like the friends entry",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>/like",
+            "expect": { "status": 404, "message": "Entry does not exist" },
+            "note": "The document says Entry does not exist, and so does the code."
+        },
+        {
+            "step": "7b",
+            "title": "Carol cannot comment on the friends entry",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<FRIENDS_ENTRY_ID>", "text": "x" },
+            "expect": { "status": 404, "message": "Entry does not exist" },
+            "note": "The document says Entry does not exist, and so does the code."
+        },
+        {
+            "step": "7c",
+            "title": "Carol cannot comment on the friends journal",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<FRIENDS_JOURNAL_ID>", "text": "x" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "7d",
+            "title": "Carol cannot list the comments of the friends journal",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/comments?journalId=<FRIENDS_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8",
+            "title": "Carol's save is hidden",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/library/bookmarks",
+            "expect": {
+                "status": 200,
+                "min": { "hiddenCount": 1 },
+                "hasNo": { "data": { "_id": "<FRIENDS_ENTRY_ID>" } }
+            }
+        },
+        {
+            "step": "9",
+            "title": "The friends journal is not in Carol's library",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/library/journals",
+            "expect": {
+                "status": 200,
+                "message": "You are not following any journals",
+                "hasNo": { "data": { "_id": "<FRIENDS_JOURNAL_ID>" } }
+            }
+        },
+        {
+            "step": "10",
+            "title": "Carol cannot unfollow it again",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "You are not following this journal" }
+        },
+        {
+            "step": "11",
+            "title": "Carol sends Alice a new friend request",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/requests/<ALICE_ID>/interested",
+            "expect": { "status": 200, "message": "Connection request sent successfully!" }
+        },
+        {
+            "step": "12",
+            "title": "Alice accepts Carol again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/requests/<CAROL_ID>/accepted",
+            "expect": { "status": 200, "message": "Connection request accepted!" }
+        },
+        {
+            "step": "12b",
+            "title": "Carol can read the friends journal again",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "12c",
+            "title": "Carol can read the friends entry again",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/entries/<FRIENDS_ENTRY_ID>",
+            "expect": { "status": 200 }
+        }
+    ]
+}

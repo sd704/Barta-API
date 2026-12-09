@@ -1,0 +1,174 @@
+{
+    "section": 29,
+    "title": "Bob blocks Carol inside a comment thread, then unblocks her",
+    "notes": [
+        "Step 4 reads the list with limit=50 so Bob's comment is on the page. It compares replyCount with the reply total that Bob saw in step 3, because the number of replies by other people is not known here."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Carol replies to Bob before the block",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+            "body": { "text": "Carol reply before block" },
+            "expect": { "status": 201, "message": "Your reply was added" }
+        },
+        {
+            "step": "2",
+            "title": "Bob blocks Carol",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/blocks/<CAROL_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "3",
+            "title": "Bob's reply list leaves Carol out",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<BOB_COMMENT_ID>/replies?limit=50",
+            "expect": { "status": 200, "hasNo": { "data": { "author._id": "<CAROL_ID>" } } },
+            "save": { "BOB_THREAD_REPLY_TOTAL": "pagination.total" }
+        },
+        {
+            "step": "4",
+            "title": "Bob's reply count leaves Carol out",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<BOB_COMMENT_ID>", "replyCount": "<BOB_THREAD_REPLY_TOTAL>" } }
+            }
+        },
+        {
+            "step": "5",
+            "title": "Bob cannot open Carol's old reply",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/comments/<CAROL_REPLY_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "6",
+            "title": "Carol cannot reply to Bob while blocked",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/comments/<BOB_COMMENT_ID>/replies",
+            "body": { "text": "Reply after block" },
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "7",
+            "title": "Dave still sees Carol's replies",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/comments/<BOB_COMMENT_ID>/replies?limit=50",
+            "expect": { "status": 200, "has": { "data": { "author._id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "8",
+            "title": "Alice still sees every reply",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<BOB_COMMENT_ID>/replies?limit=50",
+            "expect": { "status": 200, "has": { "data": { "author._id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "9",
+            "title": "Carol opens a journal of her own",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Carol's Board", "about": "For the block check", "category": "Testing", "visibility": "public", "commentsAllowed": true },
+            "expect": { "status": 201 },
+            "save": { "CAROL_JOURNAL_ID": "data._id" }
+        },
+        {
+            "step": "10a",
+            "title": "Bob cannot comment on Carol's journal while he blocks her",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<CAROL_JOURNAL_ID>", "text": "Bob on Carol's journal" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "10b",
+            "title": "Bob unblocks Carol",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/blocks/<CAROL_ID>",
+            "expect": { "status": 200, "message": "User un-blocked successfully!" }
+        },
+        {
+            "step": "10c",
+            "title": "Bob comments on Carol's journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<CAROL_JOURNAL_ID>", "text": "Bob on Carol's journal" },
+            "expect": { "status": 201 },
+            "save": { "BOB_ON_CAROL_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "10d",
+            "title": "Dave replies under Bob's comment",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/comments/<BOB_ON_CAROL_COMMENT_ID>/replies",
+            "body": { "text": "Dave under Bob" },
+            "expect": { "status": 201 },
+            "save": { "DAVE_UNDER_BOB_REPLY_ID": "data._id" }
+        },
+        {
+            "step": "11",
+            "title": "Alice blocks Bob",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<BOB_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "11b",
+            "title": "Alice cannot open Bob's comment on Carol's journal",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<BOB_ON_CAROL_COMMENT_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "11c",
+            "title": "Alice cannot open Dave's reply under Bob's comment",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/comments/<DAVE_UNDER_BOB_REPLY_ID>",
+            "expect": { "status": 404, "message": "Comment does not exist" }
+        },
+        {
+            "step": "12",
+            "title": "Alice unblocks Bob",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<BOB_ID>",
+            "expect": { "status": 200, "message": "User un-blocked successfully!" }
+        },
+        {
+            "step": "12b",
+            "title": "Carol deletes her journal",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/journals/<CAROL_JOURNAL_ID>",
+            "expect": { "status": 200, "message": "Journal and all associated data deleted successfully" }
+        },
+        {
+            "step": "13",
+            "title": "Bob cannot unblock Carol a second time",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/blocks/<CAROL_ID>",
+            "expect": { "status": 404, "message": "User not in blocklist!" }
+        }
+    ]
+}

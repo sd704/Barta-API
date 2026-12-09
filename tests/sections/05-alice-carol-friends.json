@@ -1,0 +1,115 @@
+{
+    "section": 5,
+    "title": "Alice and Carol become friends",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice sends Carol a friend request",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<CAROL_ID>/interested",
+            "expect": {
+                "status": 200,
+                "message": "Connection request sent successfully!",
+                "json": {
+                    "data.status": "interested",
+                    "data.sender._id": "<ALICE_ID>",
+                    "data.receiver._id": "<CAROL_ID>"
+                }
+            }
+        },
+        {
+            "step": "2",
+            "title": "Alice cannot send Carol the same request again",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<CAROL_ID>/interested",
+            "expect": {
+                "status": 409,
+                "message": "Connection already exists!"
+            }
+        },
+        {
+            "step": "3",
+            "title": "Carol cannot send a request back while Alice's is pending",
+            "as": "Carol",
+            "method": "POST",
+            "path": "/api/requests/<ALICE_ID>/interested",
+            "expect": {
+                "status": 409,
+                "message": "Connection already exists!"
+            }
+        },
+        {
+            "step": "4",
+            "title": "Alice cannot accept her own request",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/requests/<CAROL_ID>/accepted",
+            "expect": {
+                "status": 404,
+                "message": "Connection does not exist!"
+            }
+        },
+        {
+            "step": "5",
+            "title": "Carol accepts Alice's friend request",
+            "as": "Carol",
+            "method": "PATCH",
+            "path": "/api/requests/<ALICE_ID>/accepted",
+            "expect": {
+                "status": 200,
+                "message": "Connection request accepted!",
+                "json": {
+                    "data.status": "accepted"
+                }
+            }
+        },
+        {
+            "step": "6",
+            "title": "Carol cannot accept it again",
+            "as": "Carol",
+            "method": "PATCH",
+            "path": "/api/requests/<ALICE_ID>/accepted",
+            "expect": {
+                "status": 409,
+                "message": "Connection request already accepted!"
+            }
+        },
+        {
+            "step": "7",
+            "title": "Alice cannot withdraw a request that is already accepted",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/requests/<CAROL_ID>/withdraw",
+            "note": "Only a pending request can be withdrawn.",
+            "expect": {
+                "status": 404,
+                "message": "Connection does not exist!"
+            }
+        },
+        {
+            "step": "8",
+            "title": "Carol cannot reject it now",
+            "as": "Carol",
+            "method": "PATCH",
+            "path": "/api/requests/<ALICE_ID>/rejected",
+            "note": "Only a pending request can be rejected.",
+            "expect": {
+                "status": 404,
+                "message": "Connection does not exist!"
+            }
+        },
+        {
+            "step": "9",
+            "title": "Alice cannot ignore a friend",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<CAROL_ID>/ignored",
+            "expect": {
+                "status": 409,
+                "message": "Connection already exists!"
+            }
+        }
+    ]
+}

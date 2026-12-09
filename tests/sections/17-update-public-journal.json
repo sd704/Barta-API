@@ -1,0 +1,599 @@
+{
+  "section": 17,
+  "title": "Alice updates the public journal",
+  "steps": [
+    {
+      "step": "1",
+      "title": "Alice sets a cover",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "cover": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+      },
+      "expect": {
+        "status": 200,
+        "message": "Journal updated successfully",
+        "json": {
+          "data.cover": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        }
+      }
+    },
+    {
+      "step": "2",
+      "title": "A title-only update leaves the cover in place",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "title": "Product Build Log v2",
+        "progress": 40,
+        "pinned": true
+      },
+      "expect": {
+        "status": 200,
+        "message": "Journal updated successfully",
+        "json": {
+          "data.title": "Product Build Log v2",
+          "data.progress": 40,
+          "data.pinned": true
+        },
+        "exists": [
+          "data.cover"
+        ],
+        "type": {
+          "data.aiSummary": "string"
+        }
+      }
+    },
+    {
+      "step": "3",
+      "title": "Alice changes a journal field and renames a chapter in one request",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "progress": 40,
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation (renamed)"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "cid": "<DISPOSABLE_CHAPTER_ID>",
+            "title": "Retrospective"
+          }
+        ]
+      },
+      "expect": {
+        "status": 200,
+        "length": {
+          "data.chapters": 4
+        },
+        "json": {
+          "data.chapters.0.title": "Foundation (renamed)",
+          "data.progress": 40
+        },
+        "type": {
+          "data.aiSummary": "string"
+        }
+      }
+    },
+    {
+      "step": "4",
+      "title": "A bad chapter list rejects the whole update",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "title": "Should not save",
+        "chapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "Foundation (renamed)"
+          },
+          {
+            "cid": "<CHAPTER_2_ID>",
+            "title": "Launch (renamed)"
+          },
+          {
+            "cid": "<SURPRISE_CHAPTER_ID>",
+            "title": "Surprise"
+          },
+          {
+            "cid": "<DISPOSABLE_CHAPTER_ID>",
+            "title": "Retrospective"
+          },
+          {
+            "cid": "<MISSING_ID>",
+            "title": "x"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "Chapter does not belong to this journal: <MISSING_ID>"
+      }
+    },
+    {
+      "step": "4b",
+      "title": "The title is still Product Build Log v2",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.title": "Product Build Log v2"
+        }
+      }
+    },
+    {
+      "step": "5",
+      "title": "The old updateChapters field is ignored",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "updateChapters": [
+          {
+            "cid": "<CHAPTER_1_ID>",
+            "title": "a"
+          }
+        ]
+      },
+      "expect": {
+        "status": 400,
+        "message": "No valid fields supplied"
+      }
+    },
+    {
+      "step": "6",
+      "title": "Alice clears the cover",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "cover": null
+      },
+      "expect": {
+        "status": 200,
+        "absent": [
+          "data.cover"
+        ]
+      }
+    },
+    {
+      "step": "7",
+      "title": "An empty journal update is rejected",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {},
+      "expect": {
+        "status": 400,
+        "message": "No valid fields supplied"
+      }
+    },
+    {
+      "step": "8",
+      "title": "Bob cannot edit Alice's journal",
+      "as": "Bob",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "title": "Hijack"
+      },
+      "expect": {
+        "status": 403,
+        "message": "Only the journal author can perform this action"
+      }
+    },
+    {
+      "step": "9",
+      "title": "Comments cannot be turned on for the private journal",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PRIVATE_JOURNAL_ID>",
+      "body": {
+        "commentsAllowed": true
+      },
+      "expect": {
+        "status": 400,
+        "message": "Comments are not allowed when visibility is private"
+      }
+    },
+    {
+      "step": "10",
+      "title": "Alice sees the pinned journal first",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals?page=1&limit=12&sort=updated",
+      "expect": {
+        "status": 200,
+        "message": "Your journals",
+        "json": {
+          "data.0._id": "<PUBLIC_JOURNAL_ID>",
+          "data.0.title": "Product Build Log v2",
+          "data.0.pinned": true
+        }
+      }
+    },
+    {
+      "step": "11",
+      "title": "Bob does not see pinned on the journal",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "absent": [
+          "data.pinned"
+        ]
+      }
+    },
+    {
+      "step": "12",
+      "title": "Alice sees pinned on her own journal",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.pinned": true
+        }
+      }
+    },
+    {
+      "step": "13",
+      "title": "Bob's list of Alice's journals has no pinned",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/users/<ALICE_ID>/journals?sort=updated",
+      "expect": {
+        "status": 200,
+        "message": "User journals",
+        "hasNo": {
+          "data": [
+            {
+              "pinned": true
+            },
+            {
+              "pinned": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": "14",
+      "title": "Alice's own list through the user route has pinned first",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/users/<ALICE_ID>/journals?sort=updated",
+      "expect": {
+        "status": 200,
+        "message": "Your journals",
+        "json": {
+          "data.0._id": "<PUBLIC_JOURNAL_ID>",
+          "data.0.title": "Product Build Log v2",
+          "data.0.pinned": true
+        }
+      }
+    },
+    {
+      "step": "15",
+      "title": "Alice pauses the journal",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "status": "paused"
+      },
+      "expect": {
+        "status": 200,
+        "message": "Journal updated successfully",
+        "json": {
+          "data.status": "paused"
+        }
+      }
+    },
+    {
+      "step": "15b",
+      "title": "Alice makes the journal active again",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "status": "active"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.status": "active"
+        }
+      }
+    },
+    {
+      "step": "16",
+      "title": "Alice sets the progress by hand",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "progress": 50
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.progress": 50
+        }
+      }
+    },
+    {
+      "step": "16b",
+      "title": "Alice puts the progress back",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "progress": 20
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.progress": 20
+        }
+      }
+    },
+    {
+      "step": "17",
+      "title": "Alice sets the manual order",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "order": 3
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.order": 3
+        }
+      }
+    },
+    {
+      "step": "17b",
+      "title": "Alice puts the manual order back",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "order": 0
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.order": 0
+        }
+      }
+    },
+    {
+      "step": "18a",
+      "title": "Rejected: progress over 100",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "progress": 101
+      },
+      "expect": {
+        "status": 400,
+        "message": "progress must be between 0 and 100"
+      }
+    },
+    {
+      "step": "18b",
+      "title": "Rejected: pinned is not a boolean",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "pinned": "yes"
+      },
+      "expect": {
+        "status": 400,
+        "message": "pinned must be a boolean"
+      }
+    },
+    {
+      "step": "18c",
+      "title": "Rejected: order below 0",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "order": -1
+      },
+      "expect": {
+        "status": 400,
+        "message": "order must be between 0 and 9007199254740991"
+      }
+    },
+    {
+      "step": "18d",
+      "title": "Rejected: commentsAllowed is not a boolean",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "commentsAllowed": "no"
+      },
+      "expect": {
+        "status": 400,
+        "message": "commentsAllowed must be a boolean"
+      }
+    },
+    {
+      "step": "18e",
+      "title": "Rejected: an invalid visibility",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "visibility": "secret"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid visibility"
+      }
+    },
+    {
+      "step": "18f",
+      "title": "Rejected: an invalid status",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "status": "deleted"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid status"
+      }
+    },
+    {
+      "step": "18g",
+      "title": "Rejected: a blank title",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "title": "   "
+      },
+      "expect": {
+        "status": 400,
+        "message": "title is required"
+      }
+    },
+    {
+      "step": "18h",
+      "title": "Rejected: a title that is a number",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "title": 5
+      },
+      "expect": {
+        "status": 400,
+        "message": "title must be a string"
+      }
+    },
+    {
+      "step": "18i",
+      "title": "Rejected: an about over 500 characters",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "about": "{{repeat:a:501}}"
+      },
+      "expect": {
+        "status": 400,
+        "message": "about cannot exceed 500 characters"
+      }
+    },
+    {
+      "step": "18j",
+      "title": "Rejected: a category over 30 characters",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "category": "{{repeat:a:31}}"
+      },
+      "expect": {
+        "status": 400,
+        "message": "category cannot exceed 30 characters"
+      }
+    },
+    {
+      "step": "18k",
+      "title": "Rejected: a null category",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "category": null
+      },
+      "expect": {
+        "status": 400,
+        "message": "category must be a string"
+      }
+    },
+    {
+      "step": "18l",
+      "title": "Rejected: a cover that is not an image",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": {
+        "cover": "not-an-image"
+      },
+      "expect": {
+        "status": 400,
+        "message": "cover must be a base64-encoded PNG, JPEG, or WebP image"
+      }
+    },
+    {
+      "step": "18m",
+      "title": "Rejected: a body that is a list",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+      "body": [],
+      "expect": {
+        "status": 400,
+        "message": "Request body must be an object"
+      }
+    },
+    {
+      "step": "19a",
+      "title": "A journal update with a bad id",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<BAD_ID>",
+      "body": {
+        "title": "x"
+      },
+      "expect": {
+        "status": 400,
+        "message": "Invalid Journal ID"
+      }
+    },
+    {
+      "step": "19b",
+      "title": "A journal update with a missing id",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<MISSING_ID>",
+      "body": {
+        "title": "x"
+      },
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    }
+  ]
+}

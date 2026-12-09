@@ -1,0 +1,150 @@
+{
+    "section": 35,
+    "title": "Summary",
+    "notes": [
+        "Section 35 is prose. Each check that can be done through the API is a step here. The summary text is not fixed, so only its type is checked.",
+        "Not tested: the summary service with SUMMARY_API_KEY removed, or the service unreachable. The test run cannot change the server's environment or stop the service. The expected result (the request still succeeds, aiSummary keeps its old value, the log says 'Journal summary not updated') is not checked.",
+        "Not tested: the retry rule (SUMMARY_RETRIES = 2, each try stops after 15 seconds, about 45 seconds extra) and that an empty answer is not tried again. They need a failing or slow summary service.",
+        "Not tested: that a private entry on a public journal is left out of the summary, and that a private journal still includes its own entries. The summary text is not fixed, and no route shows what was sent to the summary service.",
+        "Not tested: 'with no waiting'. A request that can change the summary waits for the summary service. The steps only check that the next GET already shows aiSummary as a string.",
+        "The steps assume that the public journal has exactly three chapters here (Foundation, Launch and Surprise): the Retrospective chapter was deleted in an earlier section. The new chapter that step 9 adds is deleted again in step 10. The journal title and the new entry are restored or deleted at the end."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice reads the public journal: aiSummary is a string",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "message": "Journal retrieved successfully", "type": { "data.aiSummary": "string" }, "exists": ["data.updatedAt", "data.title"] },
+            "save": { "SUMMARY_TITLE_BEFORE": "data.title" }
+        },
+        {
+            "step": "2",
+            "title": "Alice creates an entry",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": { "chapterId": "<CHAPTER_1_ID>", "type": "journal", "title": "Summary check entry", "preview": "Summary preview", "body": "Summary check body text.", "visibility": "public", "commentsAllowed": true },
+            "expect": { "status": 201, "message": "Entry created successfully", "exists": ["data._id"] },
+            "save": { "SUMMARY_ENTRY_ID": "data._id" },
+            "timeoutMs": 120000
+        },
+        {
+            "step": "3",
+            "title": "After the new entry the journal shows aiSummary as a string",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "type": { "data.aiSummary": "string" } }
+        },
+        {
+            "step": "4",
+            "title": "Alice updates the entry",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/entries/<SUMMARY_ENTRY_ID>",
+            "body": { "title": "Summary check entry (edited)" },
+            "expect": { "status": 200, "message": "Entry updated successfully", "json": { "data.title": "Summary check entry (edited)" } },
+            "timeoutMs": 120000
+        },
+        {
+            "step": "5",
+            "title": "After the entry update the journal shows aiSummary as a string",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "type": { "data.aiSummary": "string" } }
+        },
+        {
+            "step": "6",
+            "title": "Alice patches the journal title: the response has aiSummary",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "body": { "title": "Summary check title" },
+            "expect": { "status": 200, "message": "Journal updated successfully", "json": { "data.title": "Summary check title" }, "type": { "data.aiSummary": "string" }, "exists": ["data.updatedAt"] },
+            "save": { "SUMMARY_PATCH_UPDATED_AT": "data.updatedAt" },
+            "timeoutMs": 120000,
+            "note": "The updatedAt of this response is the time of the title change. The summary is saved after it."
+        },
+        {
+            "step": "7",
+            "title": "The journal updatedAt did not move because of the summary",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.title": "Summary check title", "data.updatedAt": "<SUMMARY_PATCH_UPDATED_AT>" }, "type": { "data.aiSummary": "string" } }
+        },
+        {
+            "step": "8",
+            "title": "Alice puts the old title back",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "body": { "title": "<SUMMARY_TITLE_BEFORE>" },
+            "expect": { "status": 200, "message": "Journal updated successfully", "json": { "data.title": "<SUMMARY_TITLE_BEFORE>" }, "type": { "data.aiSummary": "string" } },
+            "timeoutMs": 120000
+        },
+        {
+            "step": "9",
+            "title": "Alice adds a chapter, so there is one to delete",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "body": {
+                "chapters": [
+                    { "cid": "<CHAPTER_1_ID>", "title": "Foundation (renamed)" },
+                    { "cid": "<CHAPTER_2_ID>", "title": "Launch (renamed)" },
+                    { "cid": "<SURPRISE_CHAPTER_ID>", "title": "Surprise" },
+                    { "title": "Summary temp chapter" }
+                ]
+            },
+            "expect": { "status": 200, "message": "Journal updated successfully", "length": { "data.chapters": 4 }, "json": { "data.chapters.3.title": "Summary temp chapter", "data.chapters.3.order": 4 }, "type": { "data.aiSummary": "string" } },
+            "save": { "SUMMARY_CHAPTER_ID": "data.chapters.3._id" },
+            "timeoutMs": 120000
+        },
+        {
+            "step": "10",
+            "title": "Alice deletes the new chapter",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/chapters/<SUMMARY_CHAPTER_ID>",
+            "expect": { "status": 200, "message": "Chapter and all associated entries deleted successfully" },
+            "timeoutMs": 120000
+        },
+        {
+            "step": "11",
+            "title": "After the chapter delete the journal shows aiSummary as a string",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "length": { "data.chapters": 3 }, "type": { "data.aiSummary": "string" } }
+        },
+        {
+            "step": "12",
+            "title": "Alice deletes the entry",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<SUMMARY_ENTRY_ID>",
+            "expect": { "status": 200, "message": "Entry and all associated interactions deleted successfully" },
+            "timeoutMs": 120000
+        },
+        {
+            "step": "13",
+            "title": "After the entry delete the journal shows aiSummary as a string",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "type": { "data.aiSummary": "string" } }
+        },
+        {
+            "step": "14",
+            "title": "Dave's preview of the selected journal has no aiSummary",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>",
+            "expect": { "status": 200, "json": { "data.view": "preview" }, "absent": ["data.aiSummary"] }
+        }
+    ]
+}

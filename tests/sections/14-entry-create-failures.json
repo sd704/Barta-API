@@ -1,0 +1,640 @@
+{
+    "section": 14,
+    "title": "Entry create failures",
+    "steps": [
+        {
+            "step": "1",
+            "title": "An entry with no chapter is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "chapterId or newChapter is required"
+            }
+        },
+        {
+            "step": "2",
+            "title": "A chapter from another journal is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<MISSING_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "Selected chapter does not belong to this journal"
+            }
+        },
+        {
+            "step": "3",
+            "title": "An unknown entry type is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "poem",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "Invalid entry type"
+            }
+        },
+        {
+            "step": "4",
+            "title": "Duplicate tags are rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "tags": [
+                    "a",
+                    "A"
+                ]
+            },
+            "expect": {
+                "status": 400,
+                "message": "Duplicate tags are not allowed"
+            }
+        },
+        {
+            "step": "5",
+            "title": "More than 5 tags is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "tags": [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "6"
+                ]
+            },
+            "expect": {
+                "status": 400,
+                "message": "tags must contain at most 5 items"
+            }
+        },
+        {
+            "step": "6",
+            "title": "Subscribed visibility is rejected on the public journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "visibility": "subscribed"
+            },
+            "expect": {
+                "status": 400,
+                "message": "This journal only allows entry visibility: public, private, friends"
+            }
+        },
+        {
+            "step": "7",
+            "title": "Public visibility is rejected on the friends journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>/entries",
+            "body": {
+                "newChapter": "x",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "visibility": "public"
+            },
+            "expect": {
+                "status": 400,
+                "message": "This journal only allows entry visibility: friends, private"
+            }
+        },
+        {
+            "step": "8",
+            "title": "Comments on a private entry are rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "visibility": "private",
+                "commentsAllowed": true
+            },
+            "expect": {
+                "status": 400,
+                "message": "Comments are not allowed when visibility is private"
+            }
+        },
+        {
+            "step": "9",
+            "title": "A private entry is created with comments off",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "Extra private",
+                "preview": "x",
+                "visibility": "private"
+            },
+            "expect": {
+                "status": 201,
+                "json": {
+                    "data.commentsAllowed": false,
+                    "data.visibility": "private"
+                }
+            },
+            "save": {
+                "EXTRA_PRIVATE_ENTRY_ID": "data._id"
+            },
+            "note": "EXTRA_PRIVATE_ENTRY_ID is not named in the document. Section 15 step 19 uses it to find the newest entry."
+        },
+        {
+            "step": "10",
+            "title": "Bob cannot add an entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 403,
+                "message": "Only the journal author can perform this action"
+            }
+        },
+        {
+            "step": "11",
+            "title": "Bob cannot delete an entry",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<DISPOSABLE_ENTRY_ID>",
+            "expect": {
+                "status": 403,
+                "message": "Only the journal author can perform this action"
+            }
+        },
+        {
+            "step": "11-after",
+            "title": "The entry is still there",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/entries/<DISPOSABLE_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data._id": "<DISPOSABLE_ENTRY_ID>"
+                }
+            }
+        },
+        {
+            "step": "12-before",
+            "title": "Read the public journal entryCount before the delete",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "exists": [
+                    "data.entryCount"
+                ]
+            },
+            "save": {
+                "PUBLIC_ENTRY_COUNT_BEFORE_DELETE": "data.entryCount"
+            }
+        },
+        {
+            "step": "12",
+            "title": "Alice deletes the disposable entry",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<DISPOSABLE_ENTRY_ID>",
+            "expect": {
+                "status": 200,
+                "message": "Entry and all associated interactions deleted successfully"
+            }
+        },
+        {
+            "step": "12-after",
+            "title": "The entryCount went down by 1",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": {
+                    "data.entryCount": "<PUBLIC_ENTRY_COUNT_BEFORE_DELETE-1>"
+                }
+            }
+        },
+        {
+            "step": "13",
+            "title": "Alice cannot delete that entry again",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<DISPOSABLE_ENTRY_ID>",
+            "expect": {
+                "status": 404,
+                "message": "Entry does not exist"
+            }
+        },
+        {
+            "step": "14a",
+            "title": "A missing title",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "title is required"
+            }
+        },
+        {
+            "step": "14b",
+            "title": "A missing preview",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "preview is required"
+            }
+        },
+        {
+            "step": "14c",
+            "title": "A missing type",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "type is required"
+            }
+        },
+        {
+            "step": "14d",
+            "title": "A title of 181 characters",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "{{repeat:a:181}}",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "title cannot exceed 180 characters"
+            }
+        },
+        {
+            "step": "14e",
+            "title": "A preview of 281 characters",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "{{repeat:a:281}}"
+            },
+            "expect": {
+                "status": 400,
+                "message": "preview cannot exceed 280 characters"
+            }
+        },
+        {
+            "step": "14f",
+            "title": "A body of 100001 characters",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "body": "{{repeat:a:100001}}"
+            },
+            "expect": {
+                "status": 400,
+                "message": "body cannot exceed 100000 characters"
+            }
+        },
+        {
+            "step": "14g",
+            "title": "A mood of 41 characters",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "mood": "{{repeat:a:41}}"
+            },
+            "expect": {
+                "status": 400,
+                "message": "mood cannot exceed 40 characters"
+            }
+        },
+        {
+            "step": "14h",
+            "title": "Tags that is not a list",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "tags": "a"
+            },
+            "expect": {
+                "status": 400,
+                "message": "tags must contain at most 5 items"
+            }
+        },
+        {
+            "step": "14i",
+            "title": "A tag of 31 characters",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "tags": [
+                    "{{repeat:a:31}}"
+                ]
+            },
+            "expect": {
+                "status": 400,
+                "message": "tags[0] cannot exceed 30 characters"
+            }
+        },
+        {
+            "step": "14j",
+            "title": "A tag of only spaces",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "tags": [
+                    "  "
+                ]
+            },
+            "expect": {
+                "status": 400,
+                "message": "tags[0] is required"
+            }
+        },
+        {
+            "step": "14k",
+            "title": "An unknown visibility",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "visibility": "secret"
+            },
+            "expect": {
+                "status": 400,
+                "message": "Invalid visibility"
+            }
+        },
+        {
+            "step": "14l",
+            "title": "commentsAllowed that is not a boolean",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "commentsAllowed": "no"
+            },
+            "expect": {
+                "status": 400,
+                "message": "commentsAllowed must be a boolean"
+            }
+        },
+        {
+            "step": "14m",
+            "title": "A progress of 101",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "progress": 101
+            },
+            "expect": {
+                "status": 400,
+                "message": "progress must be between 0 and 100"
+            }
+        },
+        {
+            "step": "14n",
+            "title": "A chapterId that is not an id",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<BAD_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "Invalid chapterId"
+            }
+        },
+        {
+            "step": "14o",
+            "title": "A newChapter of only spaces",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "newChapter": "   ",
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "newChapter is required"
+            }
+        },
+        {
+            "step": "14p",
+            "title": "A newChapter of 121 characters",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "newChapter": "{{repeat:a:121}}",
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "newChapter cannot exceed 120 characters"
+            }
+        },
+        {
+            "step": "14q",
+            "title": "An unknown journalId field is ignored",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "preview": "x",
+                "journalId": "<PUBLIC_JOURNAL_ID>"
+            },
+            "expect": {
+                "status": 400,
+                "message": "title is required"
+            }
+        },
+        {
+            "step": "14r",
+            "title": "A cover that is not an image",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": {
+                "chapterId": "<CHAPTER_1_ID>",
+                "type": "journal",
+                "title": "x",
+                "preview": "x",
+                "cover": "not-an-image"
+            },
+            "expect": {
+                "status": 400,
+                "message": "cover must be a base64-encoded PNG, JPEG, or WebP image"
+            }
+        },
+        {
+            "step": "14s",
+            "title": "A body that is a list",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "body": [],
+            "expect": {
+                "status": 400,
+                "message": "Request body must be an object"
+            }
+        },
+        {
+            "step": "15a",
+            "title": "An entry on a journal that does not exist is not found",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<MISSING_ID>/entries",
+            "body": {
+                "newChapter": "x",
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 404,
+                "message": "Journal does not exist"
+            }
+        },
+        {
+            "step": "15b",
+            "title": "An entry on a journal id that is not an id is rejected",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<BAD_ID>/entries",
+            "body": {
+                "newChapter": "x",
+                "type": "journal",
+                "title": "x",
+                "preview": "x"
+            },
+            "expect": {
+                "status": 400,
+                "message": "Invalid Journal ID"
+            }
+        }
+    ],
+    "notes": [
+        "The rows of step 14 are rejected before anything is saved. Section 15 step 9 checks that Alice's list of the public journal holds only the 5 entries made so far.",
+        "Steps 11-after, 12-before and 12-after read the entry or the journal to check the 'still there' and 'entryCount goes down by 1' results."
+    ]
+}

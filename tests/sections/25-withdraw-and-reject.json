@@ -1,0 +1,85 @@
+{
+    "section": 25,
+    "title": "Bob withdraws a request, then Alice rejects the next one",
+    "notes": [
+        "followerCount is not in the withdraw response, so steps 1a and 2a read it from the follower list as Alice."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob asks to follow the selected journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "pending" } }
+        },
+        {
+            "step": "1a",
+            "title": "Alice reads followerCount before the withdrawal",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers",
+            "expect": { "status": 200, "type": { "followerCount": "number" } },
+            "save": { "S25_FOLLOWER_COUNT": "followerCount" }
+        },
+        {
+            "step": "2",
+            "title": "Bob withdraws the request",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/follow",
+            "expect": { "status": 200, "message": "Your follow request 'Selected Readers Notes' has been withdrawn" }
+        },
+        {
+            "step": "2a",
+            "title": "followerCount did not change",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers",
+            "expect": { "status": 200, "json": { "followerCount": "<S25_FOLLOWER_COUNT>" } }
+        },
+        {
+            "step": "3",
+            "title": "Bob asks again",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "pending" } }
+        },
+        {
+            "step": "4",
+            "title": "Alice rejects Bob",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers/<BOB_ID>",
+            "body": { "status": "rejected" },
+            "expect": { "status": 200, "message": "The follow request from Bob Reader was rejected" }
+        },
+        {
+            "step": "5",
+            "title": "Bob has nothing left to withdraw",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "You are not following this journal" }
+        },
+        {
+            "step": "6",
+            "title": "Alice cannot approve a request that is gone",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers/<BOB_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 404, "message": "No follow request exists for this user" }
+        },
+        {
+            "step": "7",
+            "title": "Alice cannot reject it either",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>/followers/<BOB_ID>",
+            "body": { "status": "rejected" },
+            "expect": { "status": 404, "message": "No follow request exists for this user" }
+        }
+    ]
+}

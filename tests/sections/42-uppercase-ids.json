@@ -1,0 +1,400 @@
+{
+    "section": 42,
+    "title": "Ids written in uppercase",
+    "steps": [
+        {
+            "step": "1a",
+            "title": "Create Uma",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Uma", "lastName": "Upper", "email": "uma.upper.api.test.<RUN>@example.com", "password": "UmaUpper1!" },
+            "expect": { "status": 201 },
+            "save": { "UMA_ID": "data._id" }
+        },
+        {
+            "step": "1b",
+            "title": "Create Vik",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Vik", "lastName": "Upper", "email": "vik.upper.api.test.<RUN>@example.com", "password": "VikUpper1!" },
+            "expect": { "status": 201 },
+            "save": { "VIK_ID": "data._id" }
+        },
+        {
+            "step": "1c",
+            "title": "Log in as Uma",
+            "as": "Uma",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "uma.upper.api.test.<RUN>@example.com", "password": "UmaUpper1!" },
+            "expect": { "status": 200 },
+            "storeCookieAs": "Uma"
+        },
+        {
+            "step": "1d",
+            "title": "Log in as Vik",
+            "as": "Vik",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "vik.upper.api.test.<RUN>@example.com", "password": "VikUpper1!" },
+            "expect": { "status": 200 },
+            "storeCookieAs": "Vik"
+        },
+        {
+            "step": "2a",
+            "title": "Uma sends a friend request with an uppercase id",
+            "as": "Uma",
+            "method": "POST",
+            "path": "/api/requests/<VIK_ID_UPPER>/interested",
+            "expect": { "status": 200, "message": "Connection request sent successfully!" }
+        },
+        {
+            "step": "2b",
+            "title": "Vik accepts the request with an uppercase id",
+            "as": "Vik",
+            "method": "PATCH",
+            "path": "/api/requests/<UMA_ID_UPPER>/accepted",
+            "expect": { "status": 200, "message": "Connection request accepted!" }
+        },
+        {
+            "step": "3a",
+            "title": "A second request to a friend is refused",
+            "as": "Uma",
+            "method": "POST",
+            "path": "/api/requests/<VIK_ID_UPPER>/interested",
+            "expect": { "status": 409, "message": "Connection already exists!" }
+        },
+        {
+            "step": "3b",
+            "title": "Uma and Vik still have one connection",
+            "db": {
+                "model": "Connection",
+                "op": "count",
+                "filter": { "$or": [{ "senderId": "<UMA_ID>", "receiverId": "<VIK_ID>" }, { "senderId": "<VIK_ID>", "receiverId": "<UMA_ID>" }] }
+            },
+            "expect": { "json": { "count": 1 } }
+        },
+        {
+            "step": "4a",
+            "title": "The connection status finds the friend by an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/connections/status/<VIK_ID_UPPER>",
+            "expect": { "status": 200, "message": "Connection Details", "json": { "data.status": "accepted", "data.isBlocked": false } }
+        },
+        {
+            "step": "4b",
+            "title": "The id search finds the friend by an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/search/id?id=<VIK_ID_UPPER>",
+            "expect": {
+                "status": 200,
+                "message": "User found successfully",
+                "json": { "data.connectionData.status": "accepted", "data.connectionData.blockedByMe": false }
+            }
+        },
+        {
+            "step": "5a",
+            "title": "Vik subscribes to Uma's presence with an uppercase id",
+            "socket": {
+                "actions": [
+                    { "connect": "uma", "as": "Uma" },
+                    { "connect": "vik", "as": "Vik" },
+                    { "emit": "uma", "event": "joinRoom" },
+                    { "emit": "vik", "event": "joinRoom" },
+                    { "emit": "vik", "event": "presence:subscribe", "data": { "userIds": ["<UMA_ID_UPPER>"] } }
+                ],
+                "expect": [
+                    { "client": "vik", "event": "presence:initial", "match": { "uid": "<UMA_ID>" }, "json": { "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "5b",
+            "title": "Uma sends a message to an uppercase id",
+            "socket": {
+                "actions": [
+                    { "emit": "uma", "event": "sendMessage", "data": { "targetUserId": "<VIK_ID_UPPER>", "text": "hello" } }
+                ],
+                "expect": [
+                    { "client": "uma", "event": "messageReceived", "json": { "lastMessage.text": "hello" }, "save": { "UMA_CHAT_ID": "chatId", "UMA_MESSAGE_ID": "lastMessage._id" } },
+                    { "client": "vik", "event": "messageReceived", "json": { "chatId": "<UMA_CHAT_ID>", "lastMessage.text": "hello" } }
+                ]
+            },
+            "note": "Vik receives the message, which proves it went to the room named with the lowercase id."
+        },
+        {
+            "step": "5c",
+            "title": "Uma's typing reaches Vik",
+            "socket": {
+                "actions": [
+                    { "emit": "uma", "event": "typing", "data": { "targetUserId": "<VIK_ID_UPPER>", "status": true } }
+                ],
+                "expect": [
+                    { "client": "vik", "event": "typing", "json": { "userId": "<UMA_ID>", "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "5d",
+            "title": "Vik marks the message as seen with uppercase ids",
+            "socket": {
+                "actions": [
+                    { "emit": "vik", "event": "updateMsgSeen", "data": { "stringChatId": "<UMA_CHAT_ID_UPPER>", "stringMessageIds": ["<UMA_MESSAGE_ID_UPPER>"] } }
+                ],
+                "expect": [
+                    { "client": "vik", "event": "msgSeenSuccess", "json": { "stringChatId": "<UMA_CHAT_ID>", "stringMessageIds": ["<UMA_MESSAGE_ID>"] } },
+                    { "client": "uma", "event": "msgSeenSuccess", "json": { "stringChatId": "<UMA_CHAT_ID>", "stringMessageIds": ["<UMA_MESSAGE_ID>"] } }
+                ]
+            },
+            "note": "The ids in msgSeenSuccess are the lowercase ids."
+        },
+        {
+            "step": "5e",
+            "title": "Uma reads the chat with an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/chats/<VIK_ID_UPPER>",
+            "expect": {
+                "status": 200,
+                "message": "Messages",
+                "json": { "data.chatId": "<UMA_CHAT_ID>", "data.uid": "<VIK_ID>" },
+                "has": { "data.messages": { "text": "hello", "isRead": true } }
+            }
+        },
+        {
+            "step": "6a",
+            "title": "Uma blocks Vik with an uppercase id",
+            "as": "Uma",
+            "method": "POST",
+            "path": "/api/blocks/<VIK_ID_UPPER>",
+            "expect": { "status": 200, "message": "User blocked successfully!" }
+        },
+        {
+            "step": "6b",
+            "title": "Vik cannot send Uma a request",
+            "as": "Vik",
+            "method": "POST",
+            "path": "/api/requests/<UMA_ID_UPPER>/interested",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "6c",
+            "title": "Vik cannot read Uma's journals",
+            "as": "Vik",
+            "method": "GET",
+            "path": "/api/users/<UMA_ID_UPPER>/journals",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "6d",
+            "title": "Vik cannot read the connection status with Uma",
+            "as": "Vik",
+            "method": "GET",
+            "path": "/api/connections/status/<UMA_ID_UPPER>",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "6e",
+            "title": "Vik cannot find Uma by id",
+            "as": "Vik",
+            "method": "GET",
+            "path": "/api/search/id?id=<UMA_ID_UPPER>",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "6f",
+            "title": "Vik cannot read Uma's subscription",
+            "as": "Vik",
+            "method": "GET",
+            "path": "/api/authors/<UMA_ID_UPPER>/subscription",
+            "expect": { "status": 404, "message": "User not found!" }
+        },
+        {
+            "step": "6g",
+            "title": "Vik cannot remove Uma's block",
+            "as": "Vik",
+            "method": "DELETE",
+            "path": "/api/blocks/<UMA_ID_UPPER>",
+            "expect": { "status": 404, "message": "User not found!" },
+            "note": "Vik did not block Uma, so he cannot remove her block."
+        },
+        {
+            "step": "6h",
+            "title": "Vik's message to Uma does not arrive",
+            "socket": {
+                "actions": [
+                    { "emit": "vik", "event": "sendMessage", "data": { "targetUserId": "<UMA_ID_UPPER>", "text": "after block" } }
+                ],
+                "expect": [
+                    { "client": "uma", "event": "messageReceived", "none": true },
+                    { "client": "vik", "event": "messageReceived", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "6i",
+            "title": "Vik's typing does not reach Uma",
+            "socket": {
+                "actions": [
+                    { "emit": "vik", "event": "typing", "data": { "targetUserId": "<UMA_ID_UPPER>", "status": true } }
+                ],
+                "expect": [
+                    { "client": "uma", "event": "typing", "none": true }
+                ]
+            }
+        },
+        {
+            "step": "6j",
+            "title": "Uma removes the block with an uppercase id",
+            "as": "Uma",
+            "method": "DELETE",
+            "path": "/api/blocks/<VIK_ID_UPPER>",
+            "expect": { "status": 200, "message": "User un-blocked successfully!" },
+            "note": "The block was still in place, because Vik's requests above did not remove it."
+        },
+        {
+            "step": "6k",
+            "title": "Close both sockets",
+            "socket": {
+                "actions": [
+                    { "disconnect": "uma" },
+                    { "disconnect": "vik" }
+                ]
+            }
+        },
+        {
+            "step": "7a",
+            "title": "Uma reads a journal by an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID_UPPER>",
+            "expect": { "status": 200, "json": { "data._id": "<PUBLIC_JOURNAL_ID>" } }
+        },
+        {
+            "step": "7b",
+            "title": "Uma reads an entry by an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID_UPPER>",
+            "expect": { "status": 200, "json": { "data._id": "<PUBLIC_ENTRY_ID>" } }
+        },
+        {
+            "step": "7c",
+            "title": "Uma likes the entry by an uppercase id",
+            "as": "Uma",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID_UPPER>/like",
+            "expect": { "status": 201, "message": "You liked 'First public milestone'" }
+        },
+        {
+            "step": "7d",
+            "title": "The lowercase id points to the same entry",
+            "as": "Uma",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/like",
+            "expect": { "status": 409, "message": "You have already liked 'First public milestone'" }
+        },
+        {
+            "step": "7e",
+            "title": "Uma removes the like by an uppercase id",
+            "as": "Uma",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID_UPPER>/like",
+            "expect": { "status": 200, "message": "You removed your like from 'First public milestone'" }
+        },
+        {
+            "step": "7f",
+            "title": "Uma lists the journal comments by an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID_UPPER>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "7g",
+            "title": "Uma lists the entry comments by an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/comments?entryId=<PUBLIC_ENTRY_ID_UPPER>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "7h",
+            "title": "Uma comments on the journal by an uppercase id",
+            "as": "Uma",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<PUBLIC_JOURNAL_ID_UPPER>", "text": "Uppercase id" },
+            "expect": { "status": 201 },
+            "save": { "UMA_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "7i",
+            "title": "Uma reads her comment by an uppercase id",
+            "as": "Uma",
+            "method": "GET",
+            "path": "/api/comments/<UMA_COMMENT_ID_UPPER>",
+            "expect": { "status": 200, "json": { "data._id": "<UMA_COMMENT_ID>", "data.text": "Uppercase id" } }
+        },
+        {
+            "step": "7j",
+            "title": "Uma deletes her comment by an uppercase id",
+            "as": "Uma",
+            "method": "DELETE",
+            "path": "/api/comments/<UMA_COMMENT_ID_UPPER>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "7k",
+            "title": "Alice adds an entry with uppercase journal and chapter ids",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID_UPPER>/entries",
+            "body": { "chapterId": "<CHAPTER_1_ID_UPPER>", "type": "journal", "title": "Uppercase chapter", "preview": "x", "visibility": "private" },
+            "expect": { "status": 201, "json": { "data.chapterId": "<CHAPTER_1_ID>" } },
+            "save": { "UPPER_ENTRY_ID": "data._id" }
+        },
+        {
+            "step": "7l",
+            "title": "Alice deletes that entry",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/entries/<UPPER_ENTRY_ID>",
+            "expect": { "status": 200, "message": "Entry and all associated interactions deleted successfully" }
+        },
+        {
+            "step": "8a",
+            "title": "Uma deletes her account",
+            "as": "Uma",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200 },
+            "storeCookieAs": "Uma"
+        },
+        {
+            "step": "8b",
+            "title": "Vik deletes his account",
+            "as": "Vik",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200 },
+            "storeCookieAs": "Vik"
+        },
+        {
+            "step": "8c",
+            "title": "The chat of Uma and Vik is deleted",
+            "db": { "model": "Chat", "op": "count", "filter": { "participants": { "$all": ["<UMA_ID>", "<VIK_ID>"] } } },
+            "expect": { "json": { "count": 0 } },
+            "note": "Nobody left in the chat has an account, so the chat is deleted."
+        }
+    ],
+    "notes": [
+        "The document's fixed emails uma.upper@example.com and vik.upper@example.com carry .api.test.<RUN>@ so the cleanup can find them.",
+        "The uppercase forms of UMA_ID, VIK_ID, UMA_CHAT_ID, UMA_MESSAGE_ID, UMA_COMMENT_ID, PUBLIC_JOURNAL_ID, PUBLIC_ENTRY_ID and CHAPTER_1_ID are built by the runner from the saved values (the <NAME_UPPER> placeholders).",
+        "Step 6 sockets: Vik's sendMessage and typing are checked as 'no event' for Uma (and for Vik himself on sendMessage)."
+    ]
+}

@@ -1,0 +1,210 @@
+{
+    "section": 26,
+    "title": "A subscription unlocks the subscribed journal",
+    "notes": [
+        "Steps 4, 10, 13 and 17 are database steps. No route creates or removes a subscription. The cleanup also removes the subscriptions of the test users after the run.",
+        "A journal list item cannot be checked for a missing or present field (progress, aiSummary). The list steps check the view. The single journal GET in steps 1 and 6 checks the fields.",
+        "The entry title in the unlike message (step 15) is not saved by any earlier step, so the message is matched with a pattern."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob sees a teaser",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "teaser" },
+                "absent": ["data.progress", "data.endedAt", "data.lastEntryAt", "data.aiSummary"]
+            }
+        },
+        {
+            "step": "1a",
+            "title": "Subscriber Deep Dive is a teaser in Alice's list for Bob",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<SUBSCRIBED_JOURNAL_ID>", "title": "Subscriber Deep Dive", "view": "teaser" } }
+            }
+        },
+        {
+            "step": "2",
+            "title": "Bob cannot follow yet",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>/follow",
+            "expect": { "status": 403, "message": "Subscribe to this author to follow 'Subscriber Deep Dive'" }
+        },
+        {
+            "step": "3",
+            "title": "Bob cannot comment yet",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<SUBSCRIBED_JOURNAL_ID>", "text": "x" },
+            "expect": { "status": 403, "message": "Comments are available after you receive access to this journal" }
+        },
+        {
+            "step": "4",
+            "title": "Insert Bob's subscription to Alice",
+            "db": {
+                "model": "Subscription",
+                "op": "insert",
+                "doc": { "subscriberId": "<BOB_ID>", "authorId": "<ALICE_ID>", "amount": 0, "currency": "rupee" }
+            },
+            "expect": { "exists": ["data._id"] }
+        },
+        {
+            "step": "5",
+            "title": "Bob is now subscribed",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/authors/<ALICE_ID>/subscription",
+            "expect": {
+                "status": 200,
+                "message": "You are subscribed to this author",
+                "json": { "data.subscribed": true },
+                "exists": ["data.paidAt"]
+            }
+        },
+        {
+            "step": "6",
+            "title": "Bob can read the journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "full" },
+                "exists": ["data.progress"],
+                "hasNo": { "data.chapters.0.entries": { "_id": "<SUBSCRIBED_JOURNAL_ENTRY_ID>", "hidden": true } }
+            },
+            "note": "The aiSummary text is not fixed and is not checked."
+        },
+        {
+            "step": "7",
+            "title": "Bob follows it without waiting for approval",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "active" } }
+        },
+        {
+            "step": "8",
+            "title": "Bob likes the entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<SUBSCRIBED_JOURNAL_ENTRY_ID>/like",
+            "expect": { "status": 201 }
+        },
+        {
+            "step": "9",
+            "title": "The subscribed journal is now full in Alice's list for Bob",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<SUBSCRIBED_JOURNAL_ID>", "view": "full" } }
+            }
+        },
+        {
+            "step": "10",
+            "title": "Delete Bob's subscription",
+            "db": {
+                "model": "Subscription",
+                "op": "delete",
+                "filter": { "subscriberId": "<BOB_ID>", "authorId": "<ALICE_ID>" }
+            },
+            "expect": { "json": { "deleted": 1 } }
+        },
+        {
+            "step": "11",
+            "title": "The followed journal is hidden in Bob's library",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "message": "Some followed journals are hidden because their visibility changed",
+                "min": { "hiddenCount": 1 },
+                "hasNo": { "data": { "_id": "<SUBSCRIBED_JOURNAL_ID>" } }
+            }
+        },
+        {
+            "step": "12",
+            "title": "Bob cannot remove the like while the entry is hidden",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<SUBSCRIBED_JOURNAL_ENTRY_ID>/like",
+            "expect": { "status": 403, "message": "Entries are hidden for this journal" }
+        },
+        {
+            "step": "13",
+            "title": "Insert Bob's subscription again",
+            "db": {
+                "model": "Subscription",
+                "op": "insert",
+                "doc": { "subscriberId": "<BOB_ID>", "authorId": "<ALICE_ID>", "amount": 0, "currency": "rupee" }
+            },
+            "expect": { "exists": ["data._id"] }
+        },
+        {
+            "step": "14",
+            "title": "A subscriber comments on the journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "journalId": "<SUBSCRIBED_JOURNAL_ID>", "text": "Subscriber comment" },
+            "expect": { "status": 201, "message": "Your comment was added" },
+            "save": { "SUB_JOURNAL_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "14a",
+            "title": "A subscriber comments on the entry",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/comments",
+            "body": { "entryId": "<SUBSCRIBED_JOURNAL_ENTRY_ID>", "text": "Subscriber entry comment" },
+            "expect": { "status": 201 },
+            "save": { "SUB_ENTRY_COMMENT_ID": "data._id" }
+        },
+        {
+            "step": "15",
+            "title": "Bob can remove his like now that the entry is readable again",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<SUBSCRIBED_JOURNAL_ENTRY_ID>/like",
+            "expect": { "status": 200, "messageMatches": "^You removed your like from '.+'$" }
+        },
+        {
+            "step": "16",
+            "title": "Bob deletes the journal comment",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/comments/<SUB_JOURNAL_COMMENT_ID>",
+            "expect": { "status": 200, "message": "Your comment was deleted" }
+        },
+        {
+            "step": "16a",
+            "title": "Bob deletes the entry comment",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/comments/<SUB_ENTRY_COMMENT_ID>",
+            "expect": { "status": 200, "message": "Your comment was deleted" }
+        },
+        {
+            "step": "17",
+            "title": "Delete Bob's subscription again",
+            "db": {
+                "model": "Subscription",
+                "op": "delete",
+                "filter": { "subscriberId": "<BOB_ID>", "authorId": "<ALICE_ID>" }
+            },
+            "expect": { "json": { "deleted": 1 } }
+        }
+    ]
+}

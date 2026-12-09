@@ -1,0 +1,141 @@
+{
+    "section": 40,
+    "title": "A journal that goes public approves its pending requests",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Alice creates a selected journal",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals",
+            "body": { "title": "Waiting Room", "about": "Requests wait here", "category": "Career", "visibility": "selected" },
+            "expect": { "status": 201, "message": "Journal created successfully", "json": { "data.visibility": "selected" } },
+            "save": { "PENDING_JOURNAL_ID": "data._id" }
+        },
+        {
+            "step": "2",
+            "title": "Alice adds an entry",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/entries",
+            "body": { "newChapter": "Notes", "type": "journal", "title": "Waiting entry", "preview": "Entry preview", "body": "Entry body." },
+            "expect": { "status": 201, "json": { "data.visibility": "selected" } },
+            "save": { "PENDING_ENTRY_ID": "data._id" }
+        },
+        {
+            "step": "3",
+            "title": "Bob asks to follow",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "pending" } }
+        },
+        {
+            "step": "4",
+            "title": "Dave asks to follow",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/follow",
+            "expect": { "status": 201, "json": { "data.status": "pending" } }
+        },
+        {
+            "step": "5",
+            "title": "Alice sees both requests",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/followers?status=pending",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "user._id": "<BOB_ID>", "status": "pending" },
+                        { "user._id": "<DAVE_ID>", "status": "pending" }
+                    ]
+                },
+                "json": { "pendingCount": 2, "followerCount": 0 }
+            }
+        },
+        {
+            "step": "6",
+            "title": "Bob cannot read the entries yet",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/entries",
+            "expect": { "status": 403, "message": "Entries are hidden for this journal" }
+        },
+        {
+            "step": "7",
+            "title": "Alice makes the journal public",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>",
+            "body": { "visibility": "public" },
+            "expect": {
+                "status": 200,
+                "message": "Journal updated successfully",
+                "json": { "data.visibility": "public", "data.followerCount": 2 }
+            }
+        },
+        {
+            "step": "7b",
+            "title": "The entry became public",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/entries/<PENDING_ENTRY_ID>",
+            "expect": { "status": 200, "json": { "data.visibility": "public" } }
+        },
+        {
+            "step": "8",
+            "title": "No request is left pending",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/followers?status=pending",
+            "expect": { "status": 200, "length": { "data": 0 }, "json": { "pendingCount": 0 } }
+        },
+        {
+            "step": "9",
+            "title": "Alice sees Bob and Dave as followers",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/followers",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": [
+                        { "user._id": "<BOB_ID>", "status": "active" },
+                        { "user._id": "<DAVE_ID>", "status": "active" }
+                    ]
+                },
+                "json": { "followerCount": 2, "pendingCount": 0 }
+            }
+        },
+        {
+            "step": "10",
+            "title": "Bob can read the entries",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<PENDING_ENTRY_ID>", "visibility": "public" } }
+            }
+        },
+        {
+            "step": "11",
+            "title": "Dave is already following",
+            "as": "Dave",
+            "method": "POST",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/follow",
+            "expect": { "status": 409, "message": "You are already following 'Waiting Room'" }
+        },
+        {
+            "step": "12",
+            "title": "Alice cannot approve Dave again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/journals/<PENDING_JOURNAL_ID>/followers/<DAVE_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 409, "message": "Dave Outsider is already an approved follower" }
+        }
+    ]
+}

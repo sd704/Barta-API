@@ -1,0 +1,86 @@
+{
+    "section": 36,
+    "title": "Bob and Carol's friend request, from start to finish",
+    "steps": [
+        {
+            "step": "1",
+            "title": "Bob sends Carol a friend request",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/requests/<CAROL_ID>/interested",
+            "expect": { "status": 200, "message": "Connection request sent successfully!" }
+        },
+        {
+            "step": "2",
+            "title": "Carol sees it in received requests",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/connections/received?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connection requests received", "has": { "data": { "_id": "<BOB_ID>" } } }
+        },
+        {
+            "step": "3",
+            "title": "Bob sees it in sent requests",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/connections/sent?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connection requests sent", "has": { "data": { "_id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "4",
+            "title": "Carol checks the status",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/connections/status/<BOB_ID>",
+            "expect": { "status": 200, "message": "Connection Details", "json": { "data.status": "interested", "data.senderId": "<BOB_ID>" } }
+        },
+        {
+            "step": "5",
+            "title": "Carol accepts",
+            "as": "Carol",
+            "method": "PATCH",
+            "path": "/api/requests/<BOB_ID>/accepted",
+            "expect": { "status": 200, "message": "Connection request accepted!" }
+        },
+        {
+            "step": "6a",
+            "title": "Bob sees Carol in friends",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/connections/accepted?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connected users", "has": { "data": { "_id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "6b",
+            "title": "Carol sees Bob in friends",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/connections/accepted?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connected users", "has": { "data": { "_id": "<BOB_ID>" } } }
+        },
+        {
+            "step": "7",
+            "title": "Bob's suggestion feed leaves Carol out",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/connections/feed?page=1&limit=10",
+            "expect": { "status": 200, "message": "List of connection suggestions", "hasNo": { "data": { "_id": "<CAROL_ID>" } } }
+        },
+        {
+            "step": "8",
+            "title": "Carol removes the friendship",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/requests/<BOB_ID>/remove",
+            "expect": { "status": 200, "message": "Connection removed successfully!" }
+        },
+        {
+            "step": "9",
+            "title": "Carol cannot remove it again",
+            "as": "Carol",
+            "method": "DELETE",
+            "path": "/api/requests/<BOB_ID>/remove",
+            "expect": { "status": 404, "message": "Connection does not exist!" }
+        }
+    ]
+}

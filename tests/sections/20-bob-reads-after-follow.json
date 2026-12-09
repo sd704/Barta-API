@@ -1,0 +1,29 @@
+{
+    "section": 20,
+    "title": "Bob reads the public journal after following",
+    "notes": [
+        "Step 1: the entries sit inside chapters and their position is not fixed, so the hidden friends and private entries are checked through the entry list in step 2 and not inside the journal body."
+    ],
+    "steps": [
+        {
+            "step": "1",
+            "title": "Following does not reveal the friends or private entries",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "message": "Journal retrieved successfully", "json": { "data._id": "<PUBLIC_JOURNAL_ID>", "data.view": "full" }, "type": { "data.chapters": "array" } }
+        },
+        {
+            "step": "2",
+            "title": "Bob's entry list is still public entries only",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>" } },
+                "hasNo": { "data": [ { "_id": "<FRIENDS_ENTRY_ID>" }, { "_id": "<PRIVATE_ENTRY_ID>" }, { "visibility": "friends" }, { "visibility": "private" } ] }
+            }
+        }
+    ]
+}
