@@ -1,0 +1,19 @@
+# Normalize all text files to LF in the repo AND in working trees (Windows included)
+* text=auto eol=lf
+
+# Make sure binaries are never touched
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.zip  binary
+
+# Windows-only scripts that really need CRLF (optional)
+*.bat text eol=crlf
+*.cmd text eol=crlf
