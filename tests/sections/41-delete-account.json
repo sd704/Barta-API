@@ -239,13 +239,34 @@
             "note": "Shows that the check in Step 12 is not empty by accident."
         },
         {
+            "step": "5f",
+            "title": "Zoe logs in from a second browser",
+            "as": "Zoe two",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "zoe.leaver.api.test.<RUN>@example.com", "password": "ZoeLeaver1!" },
+            "expect": { "status": 200 },
+            "storeCookieAs": "Zoe two"
+        },
+        {
             "step": "6",
-            "title": "Zoe deletes her account",
-            "as": "Zoe",
-            "method": "DELETE",
-            "path": "/api/users",
-            "expect": { "status": 200, "message": "User deleted successfully" },
-            "storeCookieAs": "Zoe",
+            "title": "Zoe deletes her account: her sockets close in every browser, and Yan sees her go offline",
+            "socket": {
+                "actions": [
+                    { "connect": "zoe", "as": "Zoe" },
+                    { "connect": "zoeTwo", "as": "Zoe two" },
+                    { "connect": "yan", "as": "Yan" },
+                    { "emit": "zoe", "event": "joinRoom" },
+                    { "emit": "yan", "event": "presence:subscribe", "data": { "userIds": ["<ZOE_ID>"] } },
+                    { "request": { "as": "Zoe", "method": "DELETE", "path": "/api/users", "expect": { "status": 200, "message": "User deleted successfully" }, "storeCookieAs": "Zoe" } }
+                ],
+                "expect": [
+                    { "client": "zoe", "event": "disconnect", "json": { "reason": "io server disconnect" } },
+                    { "client": "zoeTwo", "event": "disconnect", "json": { "reason": "io server disconnect" } },
+                    { "client": "yan", "event": "presence:update", "match": { "uid": "<ZOE_ID>", "status": false } },
+                    { "client": "yan", "event": "disconnect", "none": true }
+                ]
+            },
             "note": "The cookie is cleared, so Zoe has no login after this step."
         },
         {

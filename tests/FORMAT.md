@@ -171,6 +171,8 @@ Actions run in order:
 | `save` | `{ "CHAT_ID": "chatId" }` reads from the event data. |
 | `timeoutMs` | How long a wanted event may take. Default 4000. |
 
+When the server closes a client, the step sees the event `disconnect` with `{ "reason": "io server disconnect" }`. That client can only send again after a new `connect`.
+
 A client that is still connected at the end is closed by the runner. The socket steps need the package `socket.io-client`.
 
 ## Rules for writing steps

@@ -3,13 +3,15 @@
     "title": "Socket.IO",
     "notes": [
         "Events and payloads (from Barta-API/src/config/socket.js). The client connects with the token cookie. A refused connection fails with the error text EMPTY_TOKEN, INVALID_TOKEN or INVALID_CREDENTIAL.",
-        "joinRoom: no payload. The socket joins the room of its own user id and the room presence:<userId>. The server sends presence:update { uid, status:true, lastSeen } to the room presence:<userId>.",
-        "presence:subscribe { userIds: [id, ...] }: for each id that is an accepted friend with no block in either direction, the socket joins presence:<id> and the room gets presence:initial { uid, status, lastSeen }. A missing body, a userIds that is not a list, a null or bad id are ignored. Only the first 100 ids are read.",
+        "joinRoom: no payload. The socket joins the room of its own user id and the room presence:<userId>, and counts as online once. Sending it again does nothing. The server sends presence:update { uid, status:true, lastSeen } to the room presence:<userId>.",
+        "presence:subscribe { userIds: [id, ...] }: for each id that is an accepted friend with no block in either direction, the socket joins presence:<id> and gets presence:initial { uid, status, lastSeen }. The other sockets in the room get nothing. A missing body, a userIds that is not a list, a null or bad id are ignored. Only the first 100 ids are read.",
         "sendMessage { targetUserId, text }: needs an accepted connection, no block, and an existing target. Both users receive messageReceived { chatId, lastMessage { _id, senderId, text, isRead, createdAt, updatedAt }, receiver { _id, fullName, firstName, pfp, email, isUnknown }, connectionData { status, senderId, blockedByMe } }. receiver is the other person. An empty text, a bad id or a denied pair gives no event.",
         "updateMsgSeen { stringChatId, stringMessageIds: [id, ...] }: the caller gets msgSeenSuccess { receiverId, msgReceiverId, stringChatId, stringMessageIds }. The other person gets the same event only while chatting is allowed. Nothing is sent when no message was changed.",
         "typing { targetUserId, status: true|false }: the target gets typing { userId, status } when the pair could also chat. Anything else is ignored.",
         "disconnect: when the last socket of a user closes, the room presence:<userId> gets presence:update { uid, status:false, lastSeen }.",
-        "Step 12 (Alice disconnects) is marked skip, as in the document: a socket that never sent joinRoom, or sent it more than once, can leave the online count wrong. The other steps send joinRoom exactly once per socket. No step sends joinRoom twice on one socket, because the document marks those cases Skip for now.",
+        "After an unfriend or a block, both people get a last presence:update with status:false for the other, and nothing after it. After an accept or an unblock, both friends get presence:update with the current status, with no new presence:subscribe.",
+        "The server closes sockets on logout (only that login), when the account is deleted (every login) and when the token expires.",
+        "Not tested: the socket closing when the token expires. A login token lasts 7 days, and no step can make a shorter one.",
         "Not tested: that two first messages of a pair, sent at the same moment, land in one chat. The chat of Alice and Carol already exists in step 5, and no other pair of the test users can chat. The unique key on the chat covers it.",
         "Not tested: that a message from a user with a pending, ignored or rejected connection is refused. Only the Dave and Alice case (no connection) and the block and self-message cases are tested.",
         "Not tested: that messages of another chat are skipped by updateMsgSeen. The test users have one chat only.",
@@ -50,6 +52,19 @@
                 ],
                 "expect": [
                     { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" }, "json": { "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "3b",
+            "title": "Only the socket that subscribes gets presence:initial, not Alice in the same room",
+            "socket": {
+                "actions": [
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": ["<ALICE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" } },
+                    { "client": "alice", "event": "presence:initial", "none": true }
                 ]
             }
         },
@@ -292,13 +307,70 @@
         {
             "step": "12",
             "title": "Alice disconnects: Carol sees her go offline",
-            "skip": "Known bug in the document (Step 12): a socket that never sent joinRoom, or sent it more than once, can leave the online count wrong.",
             "socket": {
                 "actions": [
                     { "disconnect": "alice" }
                 ],
                 "expect": [
                     { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": false }, "exists": ["lastSeen"] }
+                ]
+            }
+        },
+        {
+            "step": "12b",
+            "title": "Alice connects again: Carol sees her come online",
+            "socket": {
+                "actions": [
+                    { "connect": "alice", "as": "Alice" },
+                    { "emit": "alice", "event": "joinRoom" }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "12c",
+            "title": "joinRoom sent twice on one socket counts once: one disconnect shows Alice offline",
+            "socket": {
+                "actions": [
+                    { "emit": "alice", "event": "joinRoom" },
+                    { "disconnect": "alice" }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": false }, "exists": ["lastSeen"] }
+                ]
+            }
+        },
+        {
+            "step": "12d",
+            "title": "A socket that never sent joinRoom changes nothing when it closes",
+            "socket": {
+                "actions": [
+                    { "connect": "aliceSilent", "as": "Alice" },
+                    { "disconnect": "aliceSilent" },
+                    { "wait": 300 },
+                    { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": ["<ALICE_ID>"] } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" }, "json": { "status": false } },
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>" }, "none": true }
+                ]
+            }
+        },
+        {
+            "step": "12e",
+            "title": "Alice stays online when her second socket, without joinRoom, closes",
+            "socket": {
+                "actions": [
+                    { "connect": "alice", "as": "Alice" },
+                    { "emit": "alice", "event": "joinRoom" },
+                    { "connect": "aliceSilent", "as": "Alice" },
+                    { "disconnect": "aliceSilent" }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": true } },
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": false }, "none": true }
                 ]
             }
         },
@@ -457,11 +529,32 @@
         },
         {
             "step": "18",
-            "title": "Alice blocks Carol",
-            "as": "Alice",
-            "method": "POST",
-            "path": "/api/blocks/<CAROL_ID>",
-            "expect": { "status": 200 }
+            "title": "Alice blocks Carol: each sees the other go offline",
+            "socket": {
+                "actions": [
+                    { "request": { "as": "Alice", "method": "POST", "path": "/api/blocks/<CAROL_ID>", "expect": { "status": 200 } } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": false } },
+                    { "client": "alice", "event": "presence:update", "match": { "uid": "<CAROL_ID>", "status": false } }
+                ]
+            }
+        },
+        {
+            "step": "18a",
+            "title": "Carol gets no online updates of Alice after the block",
+            "socket": {
+                "actions": [
+                    { "disconnect": "alice" },
+                    { "wait": 300 },
+                    { "connect": "alice", "as": "Alice" },
+                    { "emit": "alice", "event": "joinRoom" }
+                ],
+                "expect": [
+                    { "client": "alice", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": true } },
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>" }, "none": true }
+                ]
+            }
         },
         {
             "step": "18b",
@@ -498,15 +591,20 @@
         },
         {
             "step": "18d",
-            "title": "Alice unblocks Carol",
-            "as": "Alice",
-            "method": "DELETE",
-            "path": "/api/blocks/<CAROL_ID>",
-            "expect": { "status": 200 }
+            "title": "Alice unblocks Carol: they are still friends, so each sees the other online again",
+            "socket": {
+                "actions": [
+                    { "request": { "as": "Alice", "method": "DELETE", "path": "/api/blocks/<CAROL_ID>", "expect": { "status": 200 } } }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": true } },
+                    { "client": "alice", "event": "presence:update", "match": { "uid": "<CAROL_ID>", "status": true } }
+                ]
+            }
         },
         {
             "step": "18e",
-            "title": "After the unblock, only the new subscribe returns presence:initial for Alice",
+            "title": "After the unblock, a new subscribe returns presence:initial for Alice again",
             "socket": {
                 "actions": [
                     { "emit": "carol", "event": "presence:subscribe", "data": { "userIds": ["<ALICE_ID>"] } }
@@ -622,6 +720,34 @@
                 ],
                 "expect": [
                     { "client": "carol", "event": "presence:initial", "match": { "uid": "<ALICE_ID>" }, "json": { "status": true } }
+                ]
+            }
+        },
+        {
+            "step": "19",
+            "title": "Alice logs in from a second browser",
+            "as": "Alice two",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "alice.api.test.<RUN>@example.com", "password": "AliceTest1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Alice two"
+        },
+        {
+            "step": "19b",
+            "title": "A logout there closes both of its tabs, and not Alice's first browser",
+            "socket": {
+                "actions": [
+                    { "connect": "aliceTwoTab1", "as": "Alice two" },
+                    { "connect": "aliceTwoTab2", "as": "Alice two" },
+                    { "emit": "aliceTwoTab1", "event": "joinRoom" },
+                    { "request": { "as": "Alice two", "method": "POST", "path": "/api/auth/logout", "expect": { "status": 200, "message": "Logout Successful!" } } }
+                ],
+                "expect": [
+                    { "client": "aliceTwoTab1", "event": "disconnect", "json": { "reason": "io server disconnect" } },
+                    { "client": "aliceTwoTab2", "event": "disconnect", "json": { "reason": "io server disconnect" } },
+                    { "client": "alice", "event": "disconnect", "none": true },
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<ALICE_ID>", "status": false }, "none": true }
                 ]
             }
         }

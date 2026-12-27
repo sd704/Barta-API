@@ -1,5 +1,6 @@
 const { runNotification } = require("../../services/notificationHelpers")
 const { removeAcceptedConnection, retractRemovedConnection } = require("../../services/requestServices/connectionRemovalService")
+const { stopPresenceBetween } = require("../../realtime/presence")
 const { getUserAndTarget, formatResponse2, populateUsers } = require("./requestHelpers")
 
 const removeConnection = async (req, res, next) => {
@@ -8,6 +9,7 @@ const removeConnection = async (req, res, next) => {
     const { removed, endedFollows } = await removeAcceptedConnection(userId, targetUserId)
 
     if (removed) {
+        stopPresenceBetween(userId, targetUserId)
         await populateUsers(removed)
 
         runNotification(() => retractRemovedConnection(userId, targetUserId, endedFollows))

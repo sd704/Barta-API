@@ -11,11 +11,8 @@ const { CHAT_USER_FIELDS, MESSAGE_TEXT_MAX } = require("../utils/constant")
 const { visibleChatUser } = require("../utils/publicProfileHelper")
 const { participantKey } = require("../utils/participantKeyHelper")
 const { normalizeId } = require("../validation/objectIdValidation")
-const { loadRelationships } = require("../services/journalReaderContextHelper")
-const { setIO } = require("../realtime/emitter")
-
-// Simple Map of online user IDs and count no. of logged in devices
-const onlineUsers = new Map() // [ {uid, count} ]
+const { setIO, accountRoom, loginRoom } = require("../realtime/emitter")
+const { presenceRoom, isOnline, addOnlineSocket, removeOnlineSocket, visiblePresence } = require("../realtime/presence")
 
 // Each id in presence:subscribe costs a connection lookup and a block lookup. Longer lists are cut here.
 const PRESENCE_SUBSCRIBE_MAX = 100
@@ -52,7 +49,7 @@ const initializeSocket = (server) => {
                 return next(new Error("EMPTY_TOKEN"))
             }
 
-            const { _id } = jwt.verify(token, JWTKEY)
+            const { _id, exp } = jwt.verify(token, JWTKEY)
             if (!_id || !mongoose.Types.ObjectId.isValid(_id)) {
                 console.log("SOCKET_AUTH_ERROR: INVALID_CREDENTIAL")
                 return next(new Error("INVALID_CREDENTIAL"))
@@ -64,6 +61,8 @@ const initializeSocket = (server) => {
                 return next(new Error("INVALID_CREDENTIAL"))
             }
             socket.user = userObj
+            socket.token = token
+            socket.tokenExpiresAt = exp * 1000 // exp is in seconds
             next()
         } catch (err) {
             console.log("SOCKET_AUTH_ERROR: INVALID_TOKEN")
@@ -75,15 +74,20 @@ const initializeSocket = (server) => {
 
         const loggedInUserId = socket.user._id.toString()
 
+        // Lets the server find this socket later, to close it on logout or when the account is deleted
+        socket.join([accountRoom(loggedInUserId), loginRoom(socket.token)])
+
+        // The token is only checked while connecting, so close the socket when the token expires
+        const expiryTimer = setTimeout(() => socket.disconnect(true), socket.tokenExpiresAt - Date.now())
+
         socket.on("joinRoom", () => {
+            // Sent again on the same socket: already in the rooms and counted
+            if (!addOnlineSocket(loggedInUserId, socket.id)) return
+
             socket.join(loggedInUserId)   // join one room only
-            socket.join(`presence:${loggedInUserId}`)
+            socket.join(presenceRoom(loggedInUserId))
 
-            // User login from first device -> count=1, later devices will show the count
-            const count = onlineUsers.get(loggedInUserId) || 0
-            onlineUsers.set(loggedInUserId, count + 1)
-
-            io.to(`presence:${loggedInUserId}`).emit("presence:update", { uid: loggedInUserId, status: true, lastSeen: new Date() })
+            io.to(presenceRoom(loggedInUserId)).emit("presence:update", { uid: loggedInUserId, status: true, lastSeen: new Date() })
         })
 
         socket.on("presence:subscribe", async (payload) => {
@@ -99,17 +103,9 @@ const initializeSocket = (server) => {
                 if (!userIds.length) return
 
                 // Only accepted friends see online status. A block in either direction hides it.
-                const { blocked, friends } = await loadRelationships(loggedInUserId, userIds)
-
-                for (const userId of userIds) {
-                    const key = participantKey(loggedInUserId, userId)
-
-                    if (!blocked.has(key) && friends.has(key)) {
-                        socket.join(`presence:${userId}`)
-                        const userLastSeen = await User.findById(userId).select("lastSeen").lean()
-                        const count = onlineUsers.get(userId) || 0
-                        io.to(`presence:${userId}`).emit("presence:initial", { uid: userId, status: (count > 0), lastSeen: userLastSeen?.lastSeen })
-                    }
+                for (const presence of await visiblePresence(loggedInUserId, userIds)) {
+                    socket.join(presenceRoom(presence.uid))
+                    socket.emit("presence:initial", presence) // only to the socket that asked
                 }
             } catch (err) {
                 console.error(err)
@@ -229,16 +225,15 @@ const initializeSocket = (server) => {
         // })
 
         socket.on("disconnect", async () => {
+            clearTimeout(expiryTimer)
             try {
-                const count = onlineUsers.get(loggedInUserId)
-                if (count === 1) {
-                    // save last seen in DB
-                    const update = await User.findByIdAndUpdate(loggedInUserId, { lastSeen: new Date() }, { returnDocument: "after" }).lean()
-                    onlineUsers.delete(loggedInUserId)
-                    io.to(`presence:${loggedInUserId}`).emit("presence:update", { uid: loggedInUserId, status: false, lastSeen: update?.lastSeen })
-                } else {
-                    onlineUsers.set(loggedInUserId, count - 1)
-                }
+                if (!removeOnlineSocket(loggedInUserId, socket.id)) return
+
+                // save last seen in DB
+                const update = await User.findByIdAndUpdate(loggedInUserId, { lastSeen: new Date() }, { returnDocument: "after" }).lean()
+                if (isOnline(loggedInUserId)) return // came back while this was saved
+
+                io.to(presenceRoom(loggedInUserId)).emit("presence:update", { uid: loggedInUserId, status: false, lastSeen: update?.lastSeen })
             } catch (err) {
                 console.log(err)
             }

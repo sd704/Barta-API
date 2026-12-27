@@ -17,7 +17,7 @@
             "step": "2",
             "title": "Bob rejects Dave",
             "as": "Bob",
-            "method": "PATCH",
+            "method": "DELETE",
             "path": "/api/requests/<DAVE_ID>/rejected",
             "note": "The request row is deleted.",
             "expect": {
@@ -26,10 +26,21 @@
             }
         },
         {
+            "step": "2b",
+            "title": "The old PATCH route for a reject is gone",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/requests/<DAVE_ID>/rejected",
+            "expect": {
+                "status": 404,
+                "message": "Route not found: /api/requests/<DAVE_ID>/rejected"
+            }
+        },
+        {
             "step": "3",
             "title": "Bob cannot reject a request that is gone",
             "as": "Bob",
-            "method": "PATCH",
+            "method": "DELETE",
             "path": "/api/requests/<DAVE_ID>/rejected",
             "expect": {
                 "status": 404,
@@ -159,7 +170,7 @@
             "step": "14",
             "title": "Dave cannot reject his own request",
             "as": "Dave",
-            "method": "PATCH",
+            "method": "DELETE",
             "path": "/api/requests/<BOB_ID>/rejected",
             "note": "Only the receiver can reject.",
             "expect": {
@@ -171,7 +182,7 @@
             "step": "15",
             "title": "Bob rejects Dave again",
             "as": "Bob",
-            "method": "PATCH",
+            "method": "DELETE",
             "path": "/api/requests/<DAVE_ID>/rejected",
             "note": "The row is deleted.",
             "expect": {

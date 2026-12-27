@@ -2,6 +2,7 @@ const { deleteAccountData } = require("../../services/userServices/accountCleanu
 const { runInTransaction } = require("../../utils/transactionHelper")
 const { retractAccount } = require("../../services/notificationRetractService")
 const { runNotification } = require("../../services/notificationHelpers")
+const { closeAccountSockets } = require("../../realtime/emitter")
 
 // Deletes the account and everything tied to it in one transaction. Comments and Chats stay.
 const deleteUser = async (req, res, next) => {
@@ -18,6 +19,7 @@ const deleteUser = async (req, res, next) => {
     runNotification(() => retractAccount(userId, journalIds))
 
     res.status(200).clearCookie("token").json({ message: `User deleted successfully`, data: deletedUser })
+    closeAccountSockets(userId)
     // res.status(200).cookie("token", null, { expires: new Date(Date.now()) }).json({ message: `User deleted successfully`, data: deletedUser })
 }
 

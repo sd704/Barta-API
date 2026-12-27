@@ -445,7 +445,7 @@
       "step": "17a",
       "title": "Alice rejects Dave",
       "as": "Alice",
-      "method": "PATCH",
+      "method": "DELETE",
       "path": "/api/requests/<DAVE_ID>/rejected",
       "expect": {
         "status": 200,

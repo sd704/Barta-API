@@ -1,6 +1,7 @@
 const { Connection } = require("../../model/connection")
 const { notify, markAccepted } = require("../../services/notificationWriteService")
 const { dedupKeyFor, runNotification } = require("../../services/notificationHelpers")
+const { startPresenceBetween } = require("../../realtime/presence")
 const { getUserAndTarget, formatResponse, populateUsers } = require("./requestHelpers")
 
 const acceptRequest = async (req, res, next) => {
@@ -14,6 +15,7 @@ const acceptRequest = async (req, res, next) => {
     )
 
     if (updated) {
+        startPresenceBetween(userId, targetUserId) // in the background
         await populateUsers(updated)
 
         runNotification(async () => {

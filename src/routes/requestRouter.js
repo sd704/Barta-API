@@ -24,7 +24,7 @@ requestRouter.post('/api/requests/:uid/ignored', tokenAuth, userIdFormat, idSimi
 requestRouter.patch('/api/requests/:uid/accepted', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, acceptRequest)
 
 // rejected -> Reject Connection Request
-requestRouter.patch('/api/requests/:uid/rejected', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, rejectRequest)
+requestRouter.delete('/api/requests/:uid/rejected', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, rejectRequest)
 
 // withdraw -> Withdraw Connection Request
 requestRouter.delete('/api/requests/:uid/withdraw', tokenAuth, userIdFormat, idSimilarityCheck, requireUserExists, blockListCheck, withdrawRequest)

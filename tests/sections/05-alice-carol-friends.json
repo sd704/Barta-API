@@ -92,7 +92,7 @@
             "step": "8",
             "title": "Carol cannot reject it now",
             "as": "Carol",
-            "method": "PATCH",
+            "method": "DELETE",
             "path": "/api/requests/<ALICE_ID>/rejected",
             "note": "Only a pending request can be rejected.",
             "expect": {

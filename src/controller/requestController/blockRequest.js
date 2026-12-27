@@ -3,6 +3,7 @@ const { User } = require("../../model/user")
 const { blockedUserCard } = require("../../utils/publicProfileHelper")
 const { retractBetweenUsers } = require("../../services/notificationRetractService")
 const { runNotification } = require("../../services/notificationHelpers")
+const { stopPresenceBetween } = require("../../realtime/presence")
 const { getUserAndTarget } = require("./requestHelpers")
 
 const blockRequest = async (req, res, next) => {
@@ -15,6 +16,7 @@ const blockRequest = async (req, res, next) => {
     const connectionObj = { senderId: userId, receiverId: targetUserId }
     const blockRequest = new BlockList(connectionObj)
     await blockRequest.save()
+    stopPresenceBetween(userId, targetUserId)
 
     // Unblock does not bring these back.
     runNotification(() => retractBetweenUsers(userId, targetUserId))

@@ -41,6 +41,8 @@ const connectClient = (name, cookie) => {
         const client = { socket, events: [] }
 
         socket.onAny((event, data) => client.events.push({ seq: ++sequence, event, data: JSON.parse(JSON.stringify(data ?? null)) }))
+        // Recorded like an event, so a step can expect the server to close a client
+        socket.on("disconnect", (reason) => client.events.push({ seq: ++sequence, event: "disconnect", data: { reason } }))
         socket.on("connect", () => resolve({ client, error: null }))
         socket.on("connect_error", (err) => { socket.close(); resolve({ client, error: err.message }) })
     })

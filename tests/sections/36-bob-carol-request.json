@@ -36,11 +36,20 @@
         },
         {
             "step": "5",
-            "title": "Carol accepts",
-            "as": "Carol",
-            "method": "PATCH",
-            "path": "/api/requests/<BOB_ID>/accepted",
-            "expect": { "status": 200, "message": "Connection request accepted!" }
+            "title": "Carol accepts: each sees the other online",
+            "socket": {
+                "actions": [
+                    { "connect": "bob", "as": "Bob" },
+                    { "connect": "carol", "as": "Carol" },
+                    { "emit": "bob", "event": "joinRoom" },
+                    { "emit": "carol", "event": "joinRoom" },
+                    { "request": { "as": "Carol", "method": "PATCH", "path": "/api/requests/<BOB_ID>/accepted", "expect": { "status": 200, "message": "Connection request accepted!" } } }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "presence:update", "match": { "uid": "<CAROL_ID>", "status": true } },
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<BOB_ID>", "status": true } }
+                ]
+            }
         },
         {
             "step": "6a",
@@ -68,11 +77,58 @@
         },
         {
             "step": "8",
-            "title": "Carol removes the friendship",
-            "as": "Carol",
-            "method": "DELETE",
-            "path": "/api/requests/<BOB_ID>/remove",
-            "expect": { "status": 200, "message": "Connection removed successfully!" }
+            "title": "Carol removes the friendship: each sees the other go offline",
+            "socket": {
+                "actions": [
+                    { "request": { "as": "Carol", "method": "DELETE", "path": "/api/requests/<BOB_ID>/remove", "expect": { "status": 200, "message": "Connection removed successfully!" } } }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "presence:update", "match": { "uid": "<CAROL_ID>", "status": false } },
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<BOB_ID>", "status": false } }
+                ]
+            }
+        },
+        {
+            "step": "8b",
+            "title": "Carol gets no online updates of Bob any more",
+            "socket": {
+                "actions": [
+                    { "disconnect": "bob" },
+                    { "wait": 300 },
+                    { "connect": "bob", "as": "Bob" },
+                    { "emit": "bob", "event": "joinRoom" }
+                ],
+                "expect": [
+                    { "client": "bob", "event": "presence:update", "match": { "uid": "<BOB_ID>", "status": true } },
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<BOB_ID>" }, "none": true }
+                ]
+            }
+        },
+        {
+            "step": "8c",
+            "title": "Bob gets no online updates of Carol any more",
+            "socket": {
+                "actions": [
+                    { "disconnect": "carol" },
+                    { "wait": 300 },
+                    { "connect": "carol", "as": "Carol" },
+                    { "emit": "carol", "event": "joinRoom" }
+                ],
+                "expect": [
+                    { "client": "carol", "event": "presence:update", "match": { "uid": "<CAROL_ID>", "status": true } },
+                    { "client": "bob", "event": "presence:update", "match": { "uid": "<CAROL_ID>" }, "none": true }
+                ]
+            }
+        },
+        {
+            "step": "8d",
+            "title": "Close both sockets",
+            "socket": {
+                "actions": [
+                    { "disconnect": "bob" },
+                    { "disconnect": "carol" }
+                ]
+            }
         },
         {
             "step": "9",

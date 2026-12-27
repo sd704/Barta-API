@@ -178,9 +178,9 @@
         },
         {
             "step": "13c",
-            "title": "Alice: PATCH /rejected while Dave is blocked",
+            "title": "Alice: DELETE /rejected while Dave is blocked",
             "as": "Alice",
-            "method": "PATCH",
+            "method": "DELETE",
             "path": "/api/requests/<DAVE_ID>/rejected",
             "expect": {
                 "status": 403,
@@ -234,9 +234,9 @@
         },
         {
             "step": "13h",
-            "title": "Dave: PATCH /rejected while Alice blocked him",
+            "title": "Dave: DELETE /rejected while Alice blocked him",
             "as": "Dave",
-            "method": "PATCH",
+            "method": "DELETE",
             "path": "/api/requests/<ALICE_ID>/rejected",
             "expect": {
                 "status": 404,
