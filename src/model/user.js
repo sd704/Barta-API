@@ -2,7 +2,7 @@ const mongoose = require('mongoose')
 const validator = require('validator')
 const jwt = require('jsonwebtoken')
 const JWTKEY = process.env.JWTKEY
-const { SAFE_DATA } = require("../utils/constant")
+const { SAFE_DATA, AGE_MIN, AGE_MAX } = require("../utils/constant")
 
 const userSchema = new mongoose.Schema({
     firstName: { type: String, trim: true, required: true },
@@ -29,7 +29,7 @@ const userSchema = new mongoose.Schema({
     },
     about: { type: String, maxlength: 60, trim: true },
     description: { type: String, maxlength: 200, trim: true },
-    age: { type: Number, min: 18 },
+    age: { type: Number, min: AGE_MIN, max: AGE_MAX },
     gender: {
         type: String, lowercase: true, enum: {
             values: ["male", "female", "other"],

@@ -1,6 +1,7 @@
 const USER_ABOUT_MAX = 60
 const USER_DESCRIPTION_MAX = 200
 const AGE_MIN = 18
+const AGE_MAX = 120
 const GENDERS = ["male", "female", "other"]
 
 const SAFE_DATA = ["_id", "firstName", "lastName", "fullName", "email", "about", "description", "age", "gender", "pfp"]
@@ -100,6 +101,7 @@ module.exports = {
     USER_ABOUT_MAX,
     USER_DESCRIPTION_MAX,
     AGE_MIN,
+    AGE_MAX,
     GENDERS,
     SAFE_DATA,
     ALLOWED_UPDATES,

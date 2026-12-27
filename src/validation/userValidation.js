@@ -1,5 +1,5 @@
 const validator = require("validator")
-const { ALLOWED_UPDATES, USER_ABOUT_MAX, USER_DESCRIPTION_MAX, AGE_MIN, GENDERS } = require("../utils/constant")
+const { ALLOWED_UPDATES, USER_ABOUT_MAX, USER_DESCRIPTION_MAX, AGE_MIN, AGE_MAX, GENDERS } = require("../utils/constant")
 const { isPlainObject } = require("./commonValidation")
 
 const PASSWORD_RULES = { minLength: 8, minLowercase: 1, minUppercase: 1, minNumbers: 1, minSymbols: 1 }
@@ -18,7 +18,9 @@ const profileValue = (field, value) => {
 
     if (field === "age") {
         if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("age must be a number")
+        if (!Number.isInteger(value)) throw new Error("age must be a whole number")
         if (value < AGE_MIN) throw new Error(`age must be at least ${AGE_MIN}`)
+        if (value > AGE_MAX) throw new Error(`age cannot exceed ${AGE_MAX}`)
         return value
     }
 

@@ -293,6 +293,24 @@
             "expect": { "status": 400, "message": "age must be at least 18" }
         },
         {
+            "step": "18a",
+            "title": "An age over 120 is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "age": 121 },
+            "expect": { "status": 400, "message": "age cannot exceed 120" }
+        },
+        {
+            "step": "18b",
+            "title": "An age that is not a whole number is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "age": 28.5 },
+            "expect": { "status": 400, "message": "age must be a whole number" }
+        },
+        {
             "step": "19",
             "title": "A text field that is not a string is rejected",
             "as": "Alice",
