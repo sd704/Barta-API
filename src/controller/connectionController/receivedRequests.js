@@ -1,5 +1,5 @@
 const { Connection } = require("../../model/connection")
-const { SAFE_DATA } = require("../../utils/constant")
+const { PERSON_CARD_FIELDS } = require("../../utils/constant")
 
 const receivedRequests = async (req, res, next) => {
     const userId = req.userObj._id
@@ -7,7 +7,7 @@ const receivedRequests = async (req, res, next) => {
 
     const searchResult = await Connection.find({
         senderId: { $nin: userBlockList }, receiverId: userId, status: "interested"
-    }).select("senderId").populate("senderId", SAFE_DATA).skip(req.pagination.skip).limit(req.pagination.limit).lean()
+    }).select("senderId").populate("senderId", PERSON_CARD_FIELDS).skip(req.pagination.skip).limit(req.pagination.limit).lean()
 
     // There can be a 'null' case, a user send a request, but the user does not exist anymore -> filter
     const responseObj = searchResult.filter(item => item.senderId).map(item => item.senderId)

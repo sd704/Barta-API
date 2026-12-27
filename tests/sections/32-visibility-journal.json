@@ -121,8 +121,9 @@
             "body": { "visibility": "private" },
             "expect": {
                 "status": 200,
-                "json": { "data.visibility": "private", "data.commentsAllowed": false }
-            }
+                "json": { "data.visibility": "private", "data.commentsAllowed": false, "data.aiSummary": "" }
+            },
+            "note": "A journal that becomes private loses its AI summary."
         },
         {
             "step": "10",
@@ -165,8 +166,8 @@
             "as": "Bob",
             "method": "DELETE",
             "path": "/api/journals/<VISIBILITY_JOURNAL_ID>/follow",
-            "expect": { "status": 404, "message": "You are not following this journal" },
-            "note": "Step 3 already removed Bob's follow."
+            "expect": { "status": 404, "message": "Journal does not exist" },
+            "note": "Step 3 already removed Bob's follow. The journal is private, so the answer is the same as for a missing journal."
         },
         {
             "step": "14",
@@ -200,23 +201,16 @@
         },
         {
             "step": "16",
-            "title": "Bob can open the journal, and every entry is hidden",
+            "title": "Bob can open the journal, and the private entries are not mentioned",
             "as": "Bob",
             "method": "GET",
             "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
             "expect": {
                 "status": 200,
-                "json": { "data.view": "full" },
-                "has": {
-                    "data.chapters": {
-                        "_id": "<VIS_CHAPTER_ID>",
-                        "entries.0.hidden": true,
-                        "entries.1.hidden": true,
-                        "entries.2.hidden": true
-                    }
-                }
+                "json": { "data.view": "full", "data.entryCount": 0, "data.milestoneCount": 0 },
+                "has": { "data.chapters": { "_id": "<VIS_CHAPTER_ID>", "entries": [] } }
             },
-            "note": "The three entries show as { _id, hidden:true }."
+            "note": "All three entries are private, so Bob gets no placeholder and no count for them."
         },
         {
             "step": "17",
@@ -261,16 +255,16 @@
         },
         {
             "step": "19",
-            "title": "Bob gets a preview, and every entry is counted as hidden",
+            "title": "Bob gets a preview, and only the shared entry is counted as hidden",
             "as": "Bob",
             "method": "GET",
             "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
             "expect": {
                 "status": 200,
-                "json": { "data.view": "preview" },
-                "has": { "data.chapters": { "_id": "<VIS_CHAPTER_ID>", "entries": [], "hiddenEntryCount": 4 } }
+                "json": { "data.view": "preview", "data.entryCount": 1 },
+                "has": { "data.chapters": { "_id": "<VIS_CHAPTER_ID>", "entries": [], "hiddenEntryCount": 1 } }
             },
-            "note": "Step 3 removed Bob's follow, so he is not an approved follower."
+            "note": "The three private entries are not counted. Step 3 removed Bob's follow, so he is not an approved follower."
         },
         {
             "step": "20",
@@ -312,11 +306,11 @@
                     "data.chapters": {
                         "_id": "<VIS_CHAPTER_ID>",
                         "entries": [ { "_id": "<VIS_SWITCH_ENTRY_ID>", "title": "Vis switch", "hidden": false } ],
-                        "hiddenEntryCount": 3
+                        "hiddenEntryCount": 0
                     }
                 }
             },
-            "note": "Private entries are never listed."
+            "note": "Private entries are never listed or counted."
         },
         {
             "step": "22",
@@ -354,22 +348,39 @@
             "path": "/api/journals/<VISIBILITY_JOURNAL_ID>",
             "expect": {
                 "status": 200,
-                "json": { "data.view": "full" },
+                "json": { "data.view": "full", "data.entryCount": 1 },
                 "has": {
                     "data.chapters": {
                         "_id": "<VIS_CHAPTER_ID>",
-                        "entries.0._id": "<VIS_PUBLIC_ENTRY_ID>",
-                        "entries.0.hidden": true,
-                        "entries.1._id": "<VIS_FRIENDS_ENTRY_ID>",
-                        "entries.1.hidden": true,
-                        "entries.2._id": "<VIS_PRIVATE_ENTRY_ID>",
-                        "entries.2.hidden": true,
-                        "entries.3._id": "<VIS_SWITCH_ENTRY_ID>",
-                        "entries.3.title": "Vis switch"
+                        "entries.0._id": "<VIS_SWITCH_ENTRY_ID>",
+                        "entries.0.title": "Vis switch"
                     }
-                }
+                },
+                "hasNo": { "data.chapters": { "entries.0._id": "<VIS_PUBLIC_ENTRY_ID>" } }
             },
-            "note": "Vis switch is readable. The private entries show as { _id, hidden:true }. Chapter entries are sorted by creation time, oldest first."
+            "note": "Vis switch is the only entry Bob gets. The private entries are left out."
+        },
+        {
+            "step": "24",
+            "title": "Bob's list of Alice's journals counts only the shared entry",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<VISIBILITY_JOURNAL_ID>", "entryCount": 1, "milestoneCount": 0 } }
+            }
+        },
+        {
+            "step": "25",
+            "title": "Alice's own list still counts every entry",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?limit=50",
+            "expect": {
+                "status": 200,
+                "has": { "data": { "_id": "<VISIBILITY_JOURNAL_ID>", "entryCount": 4 } }
+            }
         }
     ]
 }

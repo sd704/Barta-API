@@ -1,6 +1,6 @@
 const { User } = require("../../model/user")
 const { Connection } = require("../../model/connection")
-const { SAFE_DATA } = require("../../utils/constant")
+const { PERSON_CARD_FIELDS } = require("../../utils/constant")
 
 const suggestedUsers = async (req, res, next) => {
     const userId = req.userObj._id
@@ -21,7 +21,7 @@ const suggestedUsers = async (req, res, next) => {
     // Search users where ID -> Not In Array
     const searchResult = await User.find({
         _id: { $nin: [...hiddenUsers, ...userBlockList] }
-    }).select(SAFE_DATA).skip(req.pagination.skip).limit(req.pagination.limit).lean()
+    }).select(PERSON_CARD_FIELDS).skip(req.pagination.skip).limit(req.pagination.limit).lean()
 
     return res.status(200).json({ message: `List of connection suggestions`, data: searchResult })
 }

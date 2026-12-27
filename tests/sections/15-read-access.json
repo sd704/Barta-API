@@ -39,16 +39,15 @@
                     "data.chapters.0.entries.0.title": "First public milestone",
                     "data.chapters.0.entries.1._id": "<FRIENDS_ENTRY_ID>",
                     "data.chapters.0.entries.1.hidden": true,
-                    "data.chapters.0.entries.2.hidden": true,
-                    "data.chapters.1.entries.0._id": "<PRIVATE_ENTRY_ID>",
-                    "data.chapters.1.entries.0.hidden": true
+                    "data.chapters.1.entries": []
                 },
                 "absent": [
                     "data.chapters.0.entries.0.hidden",
                     "data.chapters.0.entries.1.title",
-                    "data.chapters.1.entries.0.title"
+                    "data.chapters.0.entries.2"
                 ]
-            }
+            },
+            "note": "A friends entry shows as { _id, hidden:true }. A private entry is left out, so Bob does not learn that it exists."
         },
         {
             "step": "3",
@@ -63,13 +62,12 @@
                     "data.chapters.0.entries.0._id": "<PUBLIC_ENTRY_ID>",
                     "data.chapters.0.entries.1._id": "<FRIENDS_ENTRY_ID>",
                     "data.chapters.0.entries.1.title": "Friends-only lesson",
-                    "data.chapters.1.entries.0._id": "<PRIVATE_ENTRY_ID>",
-                    "data.chapters.1.entries.0.hidden": true
+                    "data.chapters.1.entries": []
                 },
                 "absent": [
                     "data.chapters.0.entries.0.hidden",
                     "data.chapters.0.entries.1.hidden",
-                    "data.chapters.1.entries.0.title"
+                    "data.chapters.0.entries.2"
                 ]
             }
         },
@@ -166,6 +164,83 @@
                 "status": 404,
                 "message": "Journal does not exist"
             }
+        },
+        {
+            "step": "8b",
+            "title": "Bob cannot edit the private journal, and is not told that it exists",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>",
+            "body": { "title": "Hijack" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8c",
+            "title": "Bob cannot delete the private journal, and is not told that it exists",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8d",
+            "title": "Bob cannot add an entry to the private journal",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/entries",
+            "body": { "chapterId": "<CHAPTER_1_ID>", "type": "journal", "title": "x", "preview": "x" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8e",
+            "title": "Bob cannot delete a chapter of the private journal",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/chapters/<CHAPTER_1_ID>",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8f",
+            "title": "Bob cannot review a follower of the private journal",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/followers/<CAROL_ID>",
+            "body": { "status": "active" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8g",
+            "title": "Bob cannot unfollow the private journal",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/journals/<PRIVATE_JOURNAL_ID>/follow",
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8h",
+            "title": "Dave cannot edit the friends journal he cannot see",
+            "as": "Dave",
+            "method": "PATCH",
+            "path": "/api/journals/<FRIENDS_JOURNAL_ID>",
+            "body": { "title": "Hijack" },
+            "expect": { "status": 404, "message": "Journal does not exist" }
+        },
+        {
+            "step": "8i",
+            "title": "Bob cannot edit a private entry of a public journal, and is not told that it exists",
+            "as": "Bob",
+            "method": "PATCH",
+            "path": "/api/entries/<PRIVATE_ENTRY_ID>",
+            "body": { "title": "Hijack" },
+            "expect": { "status": 404, "message": "Entry does not exist" }
+        },
+        {
+            "step": "8j",
+            "title": "Bob cannot delete a private entry of a public journal",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PRIVATE_ENTRY_ID>",
+            "expect": { "status": 404, "message": "Entry does not exist" }
         },
         {
             "step": "9",

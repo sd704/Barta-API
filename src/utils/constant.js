@@ -5,6 +5,7 @@ const AGE_MAX = 120
 const GENDERS = ["male", "female", "other"]
 
 const SAFE_DATA = ["_id", "firstName", "lastName", "fullName", "email", "about", "description", "age", "gender", "pfp"]
+const PERSON_CARD_FIELDS = SAFE_DATA.filter(field => !["description", "age", "gender"].includes(field)) // Another person in search, lists and requests. The left out fields are only sent when a profile is opened.
 const ALLOWED_UPDATES = ["firstName", "lastName", "about", "description", "age", "gender", "pfp"]
 const PUBLIC_PROFILE_FIELDS = ["firstName", "lastName", "fullName", "pfp", "about"]
 const AUTHOR_CARD_FIELDS = ["firstName", "lastName", "fullName", "pfp"]
@@ -104,6 +105,7 @@ module.exports = {
     AGE_MAX,
     GENDERS,
     SAFE_DATA,
+    PERSON_CARD_FIELDS,
     ALLOWED_UPDATES,
     PUBLIC_PROFILE_FIELDS,
     AUTHOR_CARD_FIELDS,

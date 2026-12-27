@@ -206,8 +206,8 @@
             "as": "Bob",
             "method": "DELETE",
             "path": "/api/journals/<DISPOSABLE_JOURNAL_ID>/follow",
-            "expect": { "status": 404, "message": "You are not following this journal" },
-            "note": "The document expects 200 'You unfollowed the journal'. The code (visibilityChangeService removeAllFollowers) deletes every follow when a journal becomes private, so step 9 already removed Bob's follow and stopFollowing returns 404. The new title is not revealed either way."
+            "expect": { "status": 404, "message": "Journal does not exist" },
+            "note": "A journal that becomes private loses every follower, so step 9 already removed Bob's follow. The answer is the same as for a missing journal, and the new title is not revealed."
         },
         {
             "step": "11a",

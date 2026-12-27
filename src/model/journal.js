@@ -32,7 +32,7 @@ const journalSchema = new mongoose.Schema({
     endedAt: { type: Date, default: null }, // When progress touches 100, saves that entry date
     lastEntryAt: { type: Date, default: null },
     chapters: { type: [chapterSchema], default: [] },
-    commentsAllowed: { type: Boolean, default: true },
+    commentsAllowed: { type: Boolean, default: function () { return this.visibility !== "private" } },
     commentCount: { type: Number, default: 0, min: 0 },
     entryCount: { type: Number, default: 0, min: 0 }, // update this when entry is added, $inc on create and delete.
     milestoneCount: { type: Number, default: 0, min: 0 }, // $inc when an entry of type milestone is created, deleted, or retyped.

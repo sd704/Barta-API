@@ -6,7 +6,7 @@ const { Subscription } = require("../../model/subscription")
 const { resolveAccessMode } = require("../../policy/journalAccessPolicy")
 const { participantKey } = require("../../utils/participantKeyHelper")
 const { SORTS } = require("./journalSortService")
-const { applyAccessView } = require("./journalViewService")
+const { applyAccessView, applySharedCounts } = require("./journalViewService")
 
 // How the reader and the author are related: blocked, friends (accepted connection), or the reader pays the author.
 const findReaderRelation = async (userId, authorId) => {
@@ -54,6 +54,8 @@ const listJournalsForReader = async ({ userId, authorId, relation, status, sortN
         ? await Follow.find({ followerId: userId, status: "active", journalId: { $in: selectedIds } }).select("journalId").lean()
         : []
     const followedIds = new Set(follows.map(follow => follow.journalId.toString()))
+
+    await applySharedCounts(journals)
 
     const data = journals.map(journal => {
         const mode = resolveAccessMode(journal, {

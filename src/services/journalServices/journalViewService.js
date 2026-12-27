@@ -17,10 +17,33 @@ const applyAccessView = (journal, mode) => {
     return journal
 }
 
+// entryCount and milestoneCount without the private entries, so a reader does not learn how many there are.
+// journals are plain objects of other people. The stored counts stay the author's.
+const applySharedCounts = async (journals) => {
+    if (!journals.length) return journals
+
+    const rows = await Entry.aggregate([
+        { $match: { journalId: { $in: journals.map(journal => journal._id) }, visibility: { $ne: "private" } } },
+        { $group: { _id: "$journalId", entries: { $sum: 1 }, milestones: { $sum: { $cond: [{ $eq: ["$type", "milestone"] }, 1, 0] } } } }
+    ])
+    const countsById = new Map(rows.map(row => [row._id.toString(), row]))
+
+    for (const journal of journals) {
+        const counts = countsById.get(journal._id.toString())
+        journal.entryCount = counts?.entries ?? 0
+        journal.milestoneCount = counts?.milestones ?? 0
+    }
+    return journals
+}
+
 // The journal as one reader may see it: chapters in order, each with the entries that reader may open.
 // journal is a plain object. access is req.journalAccess (mode, isAuthor, ...).
 const buildJournalView = async (journal, access) => {
-    const entries = await Entry.find({ journalId: journal._id }).sort({ createdAt: 1 }).lean()
+    const query = { journalId: journal._id }
+    if (!access.isAuthor) {
+        query.visibility = { $ne: "private" } // Readers get no placeholder and no count for a private entry
+    }
+    const entries = await Entry.find(query).sort({ createdAt: 1 }).lean()
 
     const entriesByChapter = new Map()
 
@@ -36,6 +59,8 @@ const buildJournalView = async (journal, access) => {
 
     if (!access.isAuthor) {
         delete journal.pinned // Only the author's own journal routes include pinned.
+        journal.entryCount = entries.length
+        journal.milestoneCount = entries.filter(entry => entry.type === "milestone").length
     }
 
     journal.chapters = journal.chapters
@@ -50,7 +75,6 @@ const buildJournalView = async (journal, access) => {
 
             if (access.mode === "teaser") {
                 const visibleTitles = chapterEntries
-                    .filter(entry => entry.visibility !== "private")
                     .slice(0, 3) // Only first 3 entries visible
                     .map(entry => ({ _id: entry._id, title: entry.title, hidden: false }))
 
@@ -73,5 +97,6 @@ const buildJournalView = async (journal, access) => {
 
 module.exports = {
     applyAccessView,
+    applySharedCounts,
     buildJournalView
 }

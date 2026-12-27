@@ -15,7 +15,8 @@
                     "data.status": "interested",
                     "data.sender._id": "<ALICE_ID>",
                     "data.receiver._id": "<CAROL_ID>"
-                }
+                },
+                "absent": ["data.sender.age", "data.sender.gender", "data.receiver.age", "data.receiver.gender"]
             }
         },
         {

@@ -21,19 +21,20 @@ const entrySchema = new mongoose.Schema({
     mood: { type: String, trim: true, maxlength: 40, default: "" },
     tags: {
         type: [{ type: String, trim: true, maxlength: 30 }],
+        default: [],
         validate: {
             validator: (tags) => tags.length <= 5,
             message: `Tags cannot exceed ${5}`
         }
     },
     visibility: {
-        type: String, lowercase: true, default: "private",
+        type: String, lowercase: true, default: "private", // Only for a direct database write. The API always sets it from the journal.
         enum: {
             values: ["public", "private", "friends", "selected", "subscribed"],
             message: `Invalid visibility: {VALUE}`
         }
     },
-    commentsAllowed: { type: Boolean, default: true },
+    commentsAllowed: { type: Boolean, default: function () { return this.visibility !== "private" } },
     likeCount: { type: Number, default: 0, min: 0 },
     bookmarkCount: { type: Number, default: 0, min: 0 },
     commentCount: { type: Number, default: 0, min: 0 }

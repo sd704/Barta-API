@@ -83,7 +83,7 @@
             "as": "Alice",
             "method": "GET",
             "path": "/api/connections/status/<DAVE_ID>",
-            "expect": { "status": 200, "message": "Connection Details", "json": { "data.status": "", "data.isBlocked": false } }
+            "expect": { "status": 200, "message": "Connection Details", "json": { "data.status": null, "data.isBlocked": false } }
         },
         {
             "step": "8",

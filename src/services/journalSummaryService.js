@@ -7,10 +7,9 @@ const { USER_NAME_FIELDS, ENTRY_FIELDS } = require("../utils/constant")
 // Chapters follow chapter.order. Entries inside a chapter follow createdAt, oldest first.
 const buildSummaryPayload = async journalId => {
     const journal = await Journal.findById(journalId).populate({ path: "author", select: USER_NAME_FIELDS }).lean()
-    if (!journal) return null
+    if (!journal || journal.visibility === "private") return null // A private journal is never sent to the model.
 
     // visibility matches the journal, so a private entry on a public journal is not sent to the model.
-    // A private journal still includes its entries, because that visibility is the journal's own.
     const entries = await Entry.find({ journalId, visibility: journal.visibility }).sort({ createdAt: 1 }).select(ENTRY_FIELDS).lean()
 
     const entriesByChapter = new Map()
@@ -62,8 +61,9 @@ const refreshJournalSummary = async journalId => {
 
         const summary = await groqSummary(payload) // API call, retries inside
 
+        // The journal may have become private while the model was writing, then nothing is saved.
         // timestamps:false so saving the summary does not move the journal's updatedAt
-        const updated = await Journal.updateOne({ _id: journalId }, { $set: { aiSummary: summary } }, { timestamps: false })
+        const updated = await Journal.updateOne({ _id: journalId, visibility: { $ne: "private" } }, { $set: { aiSummary: summary } }, { timestamps: false })
         return updated.matchedCount ? summary : null
     } catch (error) {
         console.error(`Journal summary not updated for ${journalId}, keeping the old summary:`, error.message)

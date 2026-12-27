@@ -5,6 +5,7 @@ const { Bookmark } = require("../../model/bookmark")
 const { loadRelationships, loadSubscribedAuthorIds } = require("../journalReaderContextHelper")
 const { canReadJournal, canReadEntry } = require("../../policy/journalAccessPolicy")
 const { AUTHOR_CARD_FIELDS } = require("../../utils/constant")
+const { applySharedCounts } = require("../journalServices/journalViewService")
 
 // Loads every active follow and hides journals the reader can no longer open. The caller slices the page in memory.
 // status is the optional journal status filter: active, paused, completed, or archived.
@@ -34,6 +35,8 @@ const loadFollowedJournals = async (userId, status) => {
         journals.push({ ...journal, author: journal.author || null, followedAt: follow.createdAt })
         return journals
     }, [])
+
+    await applySharedCounts(visibleJournals)
 
     // Status mismatches are not hidden journals. Count only follows whose journal matches the filter.
     const inFilter = status

@@ -51,7 +51,10 @@ const stopFollowing = async ({ followerId, journalId }) => {
         if (journal.authorId.equals(followerId)) throw httpError(403, "You cannot unfollow your own journal")
 
         const deleted = await Follow.findOneAndDelete({ followerId, journalId }, { session })
-        if (!deleted) throw httpError(404, "You are not following this journal")
+        if (!deleted) {
+            // A private journal has no followers. Same answer as a missing journal, so it does not reveal that it exists.
+            throw httpError(404, journal.visibility === "private" ? "Journal does not exist" : "You are not following this journal")
+        }
 
         if (deleted.status === "active") {
             await decrementFollowerCount(journalId, session)

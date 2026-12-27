@@ -21,7 +21,7 @@ const getConnectionStatus = async (req, res, next) => {
     const data = existing ? {
         senderId: existing.senderId, receiverId: existing.receiverId, status: existing.status, isBlocked: Boolean(block)
     } : {
-        status: "", isBlocked: Boolean(block)
+        status: null, isBlocked: Boolean(block)
     }
 
     res.status(200).json({ message: `Connection Details`, data })

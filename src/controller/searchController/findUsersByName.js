@@ -1,5 +1,5 @@
 const { User } = require("../../model/user")
-const { SAFE_DATA } = require("../../utils/constant")
+const { PERSON_CARD_FIELDS } = require("../../utils/constant")
 
 const findUsersByName = async (req, res, next) => {
     const { username } = req.searchQuery
@@ -19,7 +19,7 @@ const findUsersByName = async (req, res, next) => {
             // Match ANY of these:
             $or: [{ firstName: searchText }, { lastName: searchText }, { fullName: searchText }]
         }]
-    }).select(SAFE_DATA).skip(req.pagination.skip).limit(req.pagination.limit).sort({ firstName: 1 }).lean()
+    }).select(PERSON_CARD_FIELDS).skip(req.pagination.skip).limit(req.pagination.limit).sort({ firstName: 1 }).lean()
 
     res.status(200).json({ message: `Search Complete`, data: users })
 }

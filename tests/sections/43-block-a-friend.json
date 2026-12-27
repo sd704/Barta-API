@@ -462,7 +462,7 @@
         "status": 200,
         "message": "Connection Details",
         "json": {
-          "data.status": "",
+          "data.status": null,
           "data.isBlocked": false
         }
       },

@@ -50,6 +50,10 @@ const applyJournalUpdate = async ({ journalId, authorId, body }) => {
 
         Object.assign(journal, updates) // Copy only the fields the client sent
 
+        if (nextVisibility === "private") {
+            journal.aiSummary = "" // A private journal keeps no summary
+        }
+
         if (chapters) {
             applyChapterList(journal, chapters) // A bad list aborts the transaction, including the entry rewrite above.
         }

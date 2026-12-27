@@ -12,7 +12,7 @@ const chatSchema = new mongoose.Schema({
 
     // The two user ids, sorted and joined with "|". The unique index makes sure a pair has exactly one chat.
     participantsKey: { type: String, required: true, unique: true },
-    messages: [messageSchema]
+    messages: { type: [messageSchema], default: [] }
 })
 
 // For the inbox, which finds every chat a user is in. Not unique, a user has many chats.

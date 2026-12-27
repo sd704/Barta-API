@@ -5,8 +5,8 @@ const publicProfile = user => user ? ({
     firstName: user.firstName,
     lastName: user.lastName,
     fullName: user.fullName,
-    pfp: user.pfp,
-    about: user.about
+    pfp: user.pfp ?? null,
+    about: user.about ?? null
 }) : null
 
 // A missing user, such as a deleted follower, has no stored name.

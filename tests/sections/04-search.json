@@ -3,6 +3,15 @@
     "title": "Search",
     "steps": [
         {
+            "step": "0",
+            "title": "Alice writes a description, so the searches have one to leave out",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "description": "Only for the profile" },
+            "expect": { "status": 200 }
+        },
+        {
             "step": "1",
             "title": "Bob searches for Alice by name",
             "as": "Bob",
@@ -16,6 +25,13 @@
                     "data": {
                         "_id": "<ALICE_ID>"
                     }
+                },
+                "hasNo": {
+                    "data": [
+                        { "_id": "<ALICE_ID>", "age": 28 },
+                        { "_id": "<ALICE_ID>", "gender": "female" },
+                        { "_id": "<ALICE_ID>", "description": "Only for the profile" }
+                    ]
                 }
             }
         },
@@ -61,8 +77,10 @@
                 "json": {
                     "data._id": "<ALICE_ID>",
                     "data.email": "alice.api.test.<RUN>@example.com"
-                }
-            }
+                },
+                "absent": ["data.description", "data.age", "data.gender", "data.password"]
+            },
+            "note": "Description, age and gender are only sent when the profile is opened by id (step 6)."
         },
         {
             "step": "5",
@@ -85,6 +103,9 @@
                 "status": 200,
                 "json": {
                     "data._id": "<ALICE_ID>",
+                    "data.age": 28,
+                    "data.gender": "female",
+                    "data.description": "Only for the profile",
                     "data.connectionData.blockedByMe": false
                 },
                 "type": {
@@ -197,6 +218,15 @@
                 "status": 404,
                 "message": "User with email alice.api not found!"
             }
+        },
+        {
+            "step": "15",
+            "title": "Alice clears her description again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "description": null },
+            "expect": { "status": 200 }
         }
     ]
 }

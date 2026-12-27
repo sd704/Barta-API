@@ -11,12 +11,26 @@ const loadJournal = async (req, res, next) => {
     next()
 }
 
-// For Routes that require Author access
-const requireJournalAuthor = (req, res, next) => {
-    if (!req.journal.authorId.equals(req.userObj._id)) {
-        return res.status(403).json({ message: "Only the journal author can perform this action" })
-    }
-    next()
+// The access of someone who is not the author. Null when the journal is hidden from them: private, blocked, or friends-only and not a friend.
+const findReaderAccess = async (journal, userId) => {
+    // DB operation: 3 lookups [block/friend, follow is active?, payment]
+    const flags = await loadAccessFlagsForJournal(userId, journal)
+    if (flags.isBlocked) return null
+
+    const mode = resolveAccessMode(journal, flags)
+    return mode === "hidden" ? null : { mode, isAuthor: false, ...flags }
+}
+
+// For Routes that require Author access.
+// A 403 tells the caller that the journal or entry exists, so what they cannot see answers 404, the same as reading it.
+const requireJournalAuthor = async (req, res, next) => {
+    if (req.journal.authorId.equals(req.userObj._id)) return next()
+
+    const access = await findReaderAccess(req.journal, req.userObj._id)
+    if (!access) return res.status(404).json({ message: "Journal does not exist" })
+    if (req.entry && !canReadEntryWithAccess(req.entry, access)) return res.status(404).json({ message: "Entry does not exist" })
+
+    return res.status(403).json({ message: "Only the journal author can perform this action" })
 }
 
 // Give access based on specific user
@@ -30,14 +44,10 @@ const resolveJournalAccess = async (req, res, next) => {
         return next()
     }
 
-    // DB operation: 3 parallel lookups [block/friend, follow is active?, payment]
-    const flags = await loadAccessFlagsForJournal(userId, journal)
-    if (flags.isBlocked) return res.status(404).json({ message: "Journal does not exist" }) // Journal unavailable for blocked users
+    const access = await findReaderAccess(journal, userId)
+    if (!access) return res.status(404).json({ message: "Journal does not exist" })
 
-    const mode = resolveAccessMode(journal, flags)
-    if (mode === "hidden") return res.status(404).json({ message: "Journal does not exist" }) // Journal unavailable based on user
-
-    req.journalAccess = { mode, isAuthor: false, ...flags }
+    req.journalAccess = access
     next()
 }
 

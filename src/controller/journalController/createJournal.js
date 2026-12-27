@@ -14,7 +14,7 @@ const createJournal = async (req, res) => {
     if (commentsAllowed === undefined) {
         delete journalData.commentsAllowed // Non-private journals keep the schema default when omitted.
     } else {
-        journalData.commentsAllowed = commentsAllowed // Private stores false, overriding the schema default of true.
+        journalData.commentsAllowed = commentsAllowed // Private stores false.
     }
 
     const journal = await Journal.create(journalData)
