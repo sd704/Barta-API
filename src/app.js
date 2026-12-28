@@ -16,11 +16,15 @@ const notificationRouter = require("./routes/notificationRouter")
 const { notFound, errorHandler } = require("./middleware/errorHandler")
 
 const cors = require('cors')
+const helmet = require('helmet')
 const http = require('http')
 const { initializeSocket } = require('./config/socket')
 
 // Express App
 const app = express()
+
+// Security headers on every response
+app.use(helmet())
 
 // For handling cors
 app.use(cors({ origin: "http://localhost:5173", credentials: true, }))

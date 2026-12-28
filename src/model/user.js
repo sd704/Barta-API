@@ -2,7 +2,7 @@ const mongoose = require('mongoose')
 const validator = require('validator')
 const jwt = require('jsonwebtoken')
 const JWTKEY = process.env.JWTKEY
-const { SAFE_DATA, AGE_MIN, AGE_MAX } = require("../utils/constant")
+const { SAFE_DATA, AGE_MIN, AGE_MAX, LOGIN_LIFE_SECONDS } = require("../utils/constant")
 
 const userSchema = new mongoose.Schema({
     firstName: { type: String, trim: true, required: true },
@@ -52,7 +52,7 @@ userSchema.pre("validate", function () {
 // Arrow function will not work here because arrow function don't have 'this' binding
 userSchema.methods.getJWT = function () {
     const userObj = this
-    const token = jwt.sign({ _id: userObj._id }, JWTKEY, { expiresIn: '7d' });
+    const token = jwt.sign({ _id: userObj._id }, JWTKEY, { expiresIn: LOGIN_LIFE_SECONDS });
     return token
 }
 

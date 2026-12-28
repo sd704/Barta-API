@@ -18,7 +18,26 @@
             "method": "POST",
             "path": "/api/users",
             "body": { "firstName": "Weak", "lastName": "Password", "email": "weak@example.com", "password": "weak" },
-            "expect": { "status": 400, "message": "Password must be 8+ characters long with uppercase, lowercase, number, and symbol" }
+            "expect": { "status": 400, "message": "Password must be 8-20 characters long with uppercase, lowercase, number, and symbol" }
+        },
+        {
+            "step": "2b",
+            "title": "A password over 20 characters is rejected",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Long", "lastName": "Password", "email": "long.password@example.com", "password": "Valid1!{{repeat:a:14}}" },
+            "expect": { "status": 400, "message": "Password must be 8-20 characters long with uppercase, lowercase, number, and symbol" },
+            "note": "21 characters. It is rejected, not cut."
+        },
+        {
+            "step": "2c",
+            "title": "A first name over 50 characters is rejected on signup",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "{{repeat:a:51}}", "lastName": "Name", "email": "long.name@example.com", "password": "Valid1!pass" },
+            "expect": { "status": 400, "message": "firstName cannot exceed 50 characters" }
         },
         {
             "step": "3",
@@ -308,6 +327,44 @@
             "path": "/api/auth/logout",
             "expect": { "status": 200, "message": "Logout Successful!" },
             "note": "Logout does not check the token."
+        },
+        {
+            "step": "31",
+            "title": "Ten failed logins for one email are answered normally",
+            "requests": [
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } },
+                { "as": "Logged out", "method": "POST", "path": "/api/auth/login", "body": { "email": "limit.api.test.<RUN>@example.com", "password": "WrongPass1!" } }
+            ],
+            "expect": { "statusesAnyOrder": [401, 401, 401, 401, 401, 401, 401, 401, 401, 401] },
+            "note": "Each run uses 16 of the 100 failed logins allowed per network in 15 minutes. Restarting the API clears the counts."
+        },
+        {
+            "step": "31b",
+            "title": "The next login for that email has to wait",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "LIMIT.API.TEST.<RUN>@example.com", "password": "WrongPass1!" },
+            "expect": { "status": 429, "messageMatches": "^Too many failed login attempts\\. Please try again in \\d+ (minute|second)s?\\.$" },
+            "note": "Capitals in the email do not start a new count."
+        },
+        {
+            "step": "31c",
+            "title": "Another email can still log in",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": { "email": "alice.api.test.<RUN>@example.com", "password": "AliceTest1!" },
+            "expect": { "status": 200, "message": "Login Successful!" },
+            "storeCookieAs": "Alice"
         }
     ]
 }

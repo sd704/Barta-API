@@ -1,5 +1,6 @@
 const { User } = require("../../model/user")
 const bcrypt = require('bcrypt')
+const { setLoginCookie } = require("../../utils/loginCookieHelper")
 
 const signupUser = async (req, res, next) => {
     // Body already checked by validateSignup
@@ -19,11 +20,7 @@ const signupUser = async (req, res, next) => {
     }
 
     const token = await user.getJWT()
-    res.cookie("token", token, {
-        httpOnly: true,     // prevents JS access (XSS protection)
-        secure: true,       // only over HTTPS
-        sameSite: "strict", // CSRF protection
-    })
+    setLoginCookie(res, token)
     res.status(201).json({ message: `User data saved successfully`, data: savedUser.filterSafeData() })
 }
 

@@ -1,3 +1,6 @@
+const USER_NAME_MAX = 50 // First and last name, each. Same limit as the frontend.
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 20
 const USER_ABOUT_MAX = 60
 const USER_DESCRIPTION_MAX = 200
 const AGE_MIN = 18
@@ -89,6 +92,26 @@ const NOTIFICATION_TTL_SECONDS = 6 * 30 * 24 * 60 * 60 // 6 months
 const DEFAULT_PAGE_LIMIT = 10 // Used when the client sends no valid limit, on every list route
 const MAX_PAGE_LIMIT = 50 // A larger limit is reduced to this
 
+const LOGIN_LIFE_SECONDS = 7 * 24 * 60 * 60 // The login token and its cookie
+
+const MINUTE_MS = 60 * 1000
+const RATE_LIMITS = {
+    loginPerEmail: { windowMs: 15 * MINUTE_MS, limit: 10 },
+    loginPerNetwork: { windowMs: 15 * MINUTE_MS, limit: 100 },
+    signup: { windowMs: 60 * MINUTE_MS, limit: 50 },
+    search: { windowMs: MINUTE_MS, limit: 120 } // Leaves room for suggestions while typing
+}
+
+// How often one user may send each socket event per window. Far above what the app sends.
+const SOCKET_LIMIT_WINDOW_MS = 10 * 1000
+const SOCKET_LIMITS = {
+    "joinRoom": 50,
+    "presence:subscribe": 50,
+    "sendMessage": 30,
+    "updateMsgSeen": 100,
+    "typing": 100
+}
+
 const REQUEST_TIMEOUT_MS = 15 * 1000
 const SUMMARY_RETRIES = 2 // Extra tries after the first summary request fails
 const SUMMARY_TEXT_MAX = 20000
@@ -99,6 +122,13 @@ You don't have to mention chapter/entry title or numbers (optional), we just nee
 The output should be strictly a string, without quotes.`
 
 module.exports = {
+    USER_NAME_MAX,
+    PASSWORD_MIN,
+    PASSWORD_MAX,
+    LOGIN_LIFE_SECONDS,
+    RATE_LIMITS,
+    SOCKET_LIMIT_WINDOW_MS,
+    SOCKET_LIMITS,
     USER_ABOUT_MAX,
     USER_DESCRIPTION_MAX,
     AGE_MIN,

@@ -98,6 +98,7 @@ const runSocketStep = async (spec, saved) => {
             } else if (error) {
                 throw new Error(`${action.connect}: the connection was refused with ${error}`)
             } else {
+                closeClient(action.connect) // A socket already open under this name would stay open, and Jest could not exit
                 clients.set(action.connect, client)
             }
         } else if (action.emit) {

@@ -149,6 +149,15 @@
             "expect": { "status": 400, "message": "description cannot exceed 200 characters" }
         },
         {
+            "step": "12b",
+            "title": "A last name over 50 characters is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "lastName": "{{repeat:a:51}}" },
+            "expect": { "status": 400, "message": "lastName cannot exceed 50 characters" }
+        },
+        {
             "step": "13",
             "title": "A null first name is rejected",
             "as": "Alice",

@@ -13,6 +13,7 @@ const { participantKey } = require("../utils/participantKeyHelper")
 const { normalizeId } = require("../validation/objectIdValidation")
 const { setIO, accountRoom, loginRoom } = require("../realtime/emitter")
 const { presenceRoom, isOnline, addOnlineSocket, removeOnlineSocket, visiblePresence } = require("../realtime/presence")
+const { allowEvent } = require("../realtime/socketLimit")
 
 // Each id in presence:subscribe costs a connection lookup and a block lookup. Longer lists are cut here.
 const PRESENCE_SUBSCRIBE_MAX = 100
@@ -79,6 +80,11 @@ const initializeSocket = (server) => {
 
         // The token is only checked while connecting, so close the socket when the token expires
         const expiryTimer = setTimeout(() => socket.disconnect(true), socket.tokenExpiresAt - Date.now())
+
+        // Runs before every handler below. An event sent too often is ignored.
+        socket.use(([event], next) => {
+            if (allowEvent(loggedInUserId, event)) next()
+        })
 
         socket.on("joinRoom", () => {
             // Sent again on the same socket: already in the rooms and counted

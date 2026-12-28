@@ -1,10 +1,10 @@
 const validator = require("validator")
-const { ALLOWED_UPDATES, USER_ABOUT_MAX, USER_DESCRIPTION_MAX, AGE_MIN, AGE_MAX, GENDERS } = require("../utils/constant")
+const { ALLOWED_UPDATES, USER_NAME_MAX, PASSWORD_MIN, PASSWORD_MAX, USER_ABOUT_MAX, USER_DESCRIPTION_MAX, AGE_MIN, AGE_MAX, GENDERS } = require("../utils/constant")
 const { isPlainObject } = require("./commonValidation")
 
-const PASSWORD_RULES = { minLength: 8, minLowercase: 1, minUppercase: 1, minNumbers: 1, minSymbols: 1 }
+const PASSWORD_RULES = { minLength: PASSWORD_MIN, minLowercase: 1, minUppercase: 1, minNumbers: 1, minSymbols: 1 }
 const NAME_FIELDS = ["firstName", "lastName"]
-const TEXT_LIMITS = { about: USER_ABOUT_MAX, description: USER_DESCRIPTION_MAX }
+const TEXT_LIMITS = { firstName: USER_NAME_MAX, lastName: USER_NAME_MAX, about: USER_ABOUT_MAX, description: USER_DESCRIPTION_MAX }
 
 // One sent profile field. Returns the cleaned value, or null when the client clears an optional field.
 // null on a name is rejected. Names are also required to be non-blank.
@@ -55,8 +55,9 @@ const parseSignupBody = (body) => {
     const { email, password } = readCredentials(body)
 
     // Checked on the plain password. The schema validator only sees the bcrypt hash, which always passes.
-    if (!validator.isStrongPassword(password, PASSWORD_RULES)) {
-        throw new Error("Password must be 8+ characters long with uppercase, lowercase, number, and symbol")
+    // Signup only, so an older and longer password can still log in.
+    if (password.length > PASSWORD_MAX || !validator.isStrongPassword(password, PASSWORD_RULES)) {
+        throw new Error(`Password must be ${PASSWORD_MIN}-${PASSWORD_MAX} characters long with uppercase, lowercase, number, and symbol`)
     }
 
     const profile = {}
