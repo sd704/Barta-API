@@ -1,6 +1,7 @@
 const { Entry } = require("../../model/entry")
 const { readableEntryVisibilities } = require("../../policy/journalAccessPolicy")
 const { paginatedResponse } = require("../../utils/apiResponseHelper")
+const { withReactionFlags } = require("../../services/engagementServices/reactionService")
 
 // For GET "/api/journals/:jid/entries"
 const getEntries = async (req, res) => {
@@ -19,7 +20,7 @@ const getEntries = async (req, res) => {
 
     res.status(200).json(paginatedResponse(
         "Journal entries retrieved successfully",
-        entries,
+        await withReactionFlags(entries, req.userObj._id, req.journalAccess.isAuthor),
         total,
         page,
         limit

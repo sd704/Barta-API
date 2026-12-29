@@ -1,5 +1,7 @@
 const { Journal } = require("../../model/journal")
 const { Entry } = require("../../model/entry")
+const { Like } = require("../../model/like")
+const { Bookmark } = require("../../model/bookmark")
 const { httpError } = require("../../utils/httpErrorHelper")
 const { runInTransaction } = require("../../utils/transactionHelper")
 const { loadReaderContextForJournal } = require("../journalReaderContextHelper")
@@ -58,7 +60,31 @@ const deleteReaction = async ({ userId, journalId, entryId, Model, decrement, mi
 // The entry's counter after the change. Null if the entry was deleted right after the commit.
 const readReactionCount = (entryId, countField) => Entry.findById(entryId).select(countField).lean()
 
+// The entries with isLiked and isSaved for this reader. entries are plain objects.
+// The author cannot like or save their own entries, so both are false without a lookup.
+const withReactionFlags = async (entries, userId, isAuthor) => {
+    let likedIds = new Set()
+    let savedIds = new Set()
+
+    if (!isAuthor && entries.length) {
+        const query = { userId, entryId: { $in: entries.map(entry => entry._id) } }
+        const [likes, bookmarks] = await Promise.all([
+            Like.find(query).select("entryId").lean(),
+            Bookmark.find(query).select("entryId").lean()
+        ])
+        likedIds = new Set(likes.map(like => like.entryId.toString()))
+        savedIds = new Set(bookmarks.map(bookmark => bookmark.entryId.toString()))
+    }
+
+    return entries.map(entry => ({
+        ...entry,
+        isLiked: likedIds.has(entry._id.toString()),
+        isSaved: savedIds.has(entry._id.toString())
+    }))
+}
+
 module.exports = {
+    withReactionFlags,
     insertReaction,
     deleteReaction,
     readReactionCount

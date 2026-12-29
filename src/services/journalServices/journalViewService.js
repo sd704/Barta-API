@@ -1,5 +1,6 @@
 const { Entry } = require("../../model/entry")
 const { canReadEntryWithAccess } = require("../../policy/journalAccessPolicy")
+const { withReactionFlags } = require("../engagementServices/reactionService")
 
 // Fields a reader without full access does not get. Preview (selected journal) and teaser (subscribed journal) leave them out.
 // Used by the single journal and by the user's journal list, so both show the same thing for the same reader.
@@ -37,13 +38,14 @@ const applySharedCounts = async (journals) => {
 }
 
 // The journal as one reader may see it: chapters in order, each with the entries that reader may open.
-// journal is a plain object. access is req.journalAccess (mode, isAuthor, ...).
-const buildJournalView = async (journal, access) => {
+// journal is a plain object. access is req.journalAccess (mode, isAuthor, ...). With full access each readable entry has isLiked and isSaved.
+const buildJournalView = async (journal, access, userId) => {
     const query = { journalId: journal._id }
     if (!access.isAuthor) {
         query.visibility = { $ne: "private" } // Readers get no placeholder and no count for a private entry
     }
-    const entries = await Entry.find(query).sort({ createdAt: 1 }).lean()
+    const storedEntries = await Entry.find(query).sort({ createdAt: 1 }).lean()
+    const entries = access.mode === "full" ? await withReactionFlags(storedEntries, userId, access.isAuthor) : storedEntries // A preview or teaser shows no likes
 
     const entriesByChapter = new Map()
 

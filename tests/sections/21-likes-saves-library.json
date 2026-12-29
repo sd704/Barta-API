@@ -27,6 +27,14 @@
             "expect": { "status": 201, "json": { "data.likeCount": 2 } }
         },
         {
+            "step": "3b",
+            "title": "The entry shows Bob that he liked it and did not save it",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 200, "json": { "data._id": "<PUBLIC_ENTRY_ID>", "data.isLiked": true, "data.isSaved": false, "data.likeCount": 2 } }
+        },
+        {
             "step": "4",
             "title": "Bob removes his like",
             "as": "Bob",
@@ -81,6 +89,50 @@
             "method": "POST",
             "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
             "expect": { "status": 409, "message": "You have already saved 'First public milestone'" }
+        },
+        {
+            "step": "10b",
+            "title": "The entry shows Bob that he saved it and no longer likes it",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 200, "json": { "data.isLiked": false, "data.isSaved": true } }
+        },
+        {
+            "step": "10c",
+            "title": "The entry list shows the same to Bob",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=50",
+            "expect": { "status": 200, "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>", "isLiked": false, "isSaved": true } } }
+        },
+        {
+            "step": "10d",
+            "title": "The journal shows the same to Bob, and a hidden entry has no flags",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.chapters.0.entries.1": { "_id": "<FRIENDS_ENTRY_ID>", "hidden": true } },
+                "has": { "data.chapters.0.entries": { "_id": "<PUBLIC_ENTRY_ID>", "isLiked": false, "isSaved": true } }
+            }
+        },
+        {
+            "step": "10e",
+            "title": "Carol sees her own like, not Bob's save",
+            "as": "Carol",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
+            "expect": { "status": 200, "has": { "data.chapters.0.entries": { "_id": "<PUBLIC_ENTRY_ID>", "isLiked": true, "isSaved": false } } }
+        },
+        {
+            "step": "10f",
+            "title": "Both are false for Alice, the author",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>",
+            "expect": { "status": 200, "json": { "data.isLiked": false, "data.isSaved": false, "data.likeCount": 1, "data.bookmarkCount": 1 } }
         },
         {
             "step": "11",

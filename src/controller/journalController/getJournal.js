@@ -7,7 +7,7 @@ const getJournal = async (req, res) => {
     const { followStatus, isSubscriber, isFriend } = req.journalAccess
 
     const [journal, author] = await Promise.all([
-        buildJournalView(req.journal.toObject(), req.journalAccess), // Access is Full, Preview or Teaser
+        buildJournalView(req.journal.toObject(), req.journalAccess, req.userObj._id), // Access is Full, Preview or Teaser
         User.findById(req.journal.authorId).select(AUTHOR_CARD_FIELDS).lean()
     ])
 
