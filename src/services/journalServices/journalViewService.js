@@ -44,7 +44,7 @@ const buildJournalView = async (journal, access, userId) => {
     if (!access.isAuthor) {
         query.visibility = { $ne: "private" } // Readers get no placeholder and no count for a private entry
     }
-    const storedEntries = await Entry.find(query).sort({ createdAt: 1 }).lean()
+    const storedEntries = await Entry.find(query).select("-body").sort({ createdAt: 1 }).lean() // GET "/api/entries/:eid" has the body
     const entries = access.mode === "full" ? await withReactionFlags(storedEntries, userId, access.isAuthor) : storedEntries // A preview or teaser shows no likes
 
     const entriesByChapter = new Map()

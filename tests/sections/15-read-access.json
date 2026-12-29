@@ -20,6 +20,8 @@
                     "data.chapters.1.entries.0.title": "Private failure"
                 },
                 "absent": [
+                    "data.chapters.0.entries.0.body",
+                    "data.chapters.1.entries.0.body",
                     "data.chapters.0.entries.0.hidden",
                     "data.chapters.0.entries.1.hidden",
                     "data.chapters.0.entries.2.hidden",
@@ -267,6 +269,8 @@
                     "pagination.limit": 20,
                     "pagination.total": 5
                 },
+                "exists": ["data.0.preview"],
+                "absent": ["data.0.body", "data.4.body"],
                 "has": {
                     "data": [
                         {
@@ -394,6 +398,7 @@
             "expect": {
                 "status": 200,
                 "message": "Entry retrieved successfully",
+                "exists": ["data.body"],
                 "json": {
                     "data._id": "<PUBLIC_ENTRY_ID>"
                 }

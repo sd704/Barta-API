@@ -203,8 +203,9 @@
                 "status": 200,
                 "message": "Saved entries",
                 "has": { "data": { "_id": "<PUBLIC_ENTRY_ID>", "journal._id": "<PUBLIC_JOURNAL_ID>" } },
-                "exists": ["data.0.journal", "data.0.savedAt"],
-                "absent": ["data.0.body"]
+                "json": { "data.0.journal.author._id": "<ALICE_ID>", "data.0.journal.author.fullName": "Alice Author" },
+                "exists": ["data.0.journal.category", "data.0.savedAt"],
+                "absent": ["data.0.body", "data.0.journal.about", "data.0.journal.author.email", "data.0.journal.author.password"]
             }
         },
         {

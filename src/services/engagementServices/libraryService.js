@@ -58,7 +58,8 @@ const loadSavedEntries = async (userId, type) => {
     const entryById = new Map(entries.map(entry => [entry._id.toString(), entry]))
     const journalIds = [...new Set(entries.map(entry => entry.journalId.toString()))]
 
-    const journals = await Journal.find({ _id: { $in: journalIds } }).select("title visibility authorId").lean()
+    const journals = await Journal.find({ _id: { $in: journalIds } })
+        .select("title category cover visibility authorId").populate({ path: "author", select: AUTHOR_CARD_FIELDS }).lean()
     const journalById = new Map(journals.map(journal => [journal._id.toString(), journal]))
 
     const authorIds = journals.map(journal => journal.authorId)
@@ -82,7 +83,14 @@ const loadSavedEntries = async (userId, type) => {
 
         arr.push({
             ...entry,
-            journal: { _id: journal._id, title: journal.title, visibility: journal.visibility }, // Small parent card, not the whole journal.
+            journal: { // Small parent card, not the whole journal.
+                _id: journal._id,
+                title: journal.title,
+                category: journal.category,
+                cover: journal.cover,
+                visibility: journal.visibility,
+                author: journal.author || null
+            },
             savedAt: bookmark.createdAt
         })
         return arr
