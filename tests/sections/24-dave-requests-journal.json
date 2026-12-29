@@ -56,6 +56,17 @@
             }
         },
         {
+            "step": "3b",
+            "title": "The journal shows Dave that his request is pending, and is still a preview",
+            "as": "Dave",
+            "method": "GET",
+            "path": "/api/journals/<SELECTED_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "json": { "data.view": "preview", "data.viewer": { "followStatus": "pending", "isSubscriber": false, "isFriend": false }, "data.author._id": "<ALICE_ID>" }
+            }
+        },
+        {
             "step": "4",
             "title": "Dave still cannot open the entries",
             "as": "Dave",
@@ -127,7 +138,7 @@
             "path": "/api/journals/<SELECTED_JOURNAL_ID>",
             "expect": {
                 "status": 200,
-                "json": { "data.view": "full" },
+                "json": { "data.view": "full", "data.viewer.followStatus": "active" },
                 "exists": ["data.progress"],
                 "has": { "data.chapters.1.entries": { "_id": "<SELECTED_JOURNAL_ENTRY_ID>" } },
                 "hasNo": { "data.chapters.1.entries": { "_id": "<SELECTED_JOURNAL_ENTRY_ID>", "hidden": true } }
@@ -202,7 +213,7 @@
             "path": "/api/journals/<SELECTED_JOURNAL_ID>",
             "expect": {
                 "status": 200,
-                "json": { "data.view": "preview" },
+                "json": { "data.view": "preview", "data.viewer.followStatus": null },
                 "absent": ["data.progress"]
             }
         },

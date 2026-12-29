@@ -78,7 +78,7 @@
             "path": "/api/journals/<SUBSCRIBED_JOURNAL_ID>",
             "expect": {
                 "status": 200,
-                "json": { "data.view": "full" },
+                "json": { "data.view": "full", "data.viewer": { "followStatus": null, "isSubscriber": true, "isFriend": false } },
                 "exists": ["data.progress"],
                 "hasNo": { "data.chapters.0.entries": { "_id": "<SUBSCRIBED_JOURNAL_ENTRY_ID>", "hidden": true } }
             },

@@ -12,6 +12,8 @@
                 "status": 200,
                 "json": {
                     "data.view": "full",
+                    "data.viewer": { "followStatus": null, "isSubscriber": false, "isFriend": false },
+                    "data.author._id": "<ALICE_ID>",
                     "data.chapters.0.entries.0._id": "<PUBLIC_ENTRY_ID>",
                     "data.chapters.0.entries.1._id": "<FRIENDS_ENTRY_ID>",
                     "data.chapters.1.entries.0._id": "<PRIVATE_ENTRY_ID>",
@@ -35,6 +37,9 @@
                 "status": 200,
                 "json": {
                     "data.view": "full",
+                    "data.viewer": { "followStatus": null, "isSubscriber": false, "isFriend": false },
+                    "data.author._id": "<ALICE_ID>",
+                    "data.author.fullName": "Alice Author",
                     "data.chapters.0.entries.0._id": "<PUBLIC_ENTRY_ID>",
                     "data.chapters.0.entries.0.title": "First public milestone",
                     "data.chapters.0.entries.1._id": "<FRIENDS_ENTRY_ID>",
@@ -42,6 +47,9 @@
                     "data.chapters.1.entries": []
                 },
                 "absent": [
+                    "data.author.email",
+                    "data.author.password",
+                    "data.author.age",
                     "data.chapters.0.entries.0.hidden",
                     "data.chapters.0.entries.1.title",
                     "data.chapters.0.entries.2"
@@ -80,7 +88,8 @@
             "expect": {
                 "status": 200,
                 "json": {
-                    "data.view": "full"
+                    "data.view": "full",
+                    "data.viewer": { "followStatus": null, "isSubscriber": false, "isFriend": true }
                 }
             }
         },

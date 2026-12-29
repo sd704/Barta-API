@@ -11,7 +11,7 @@
             "as": "Bob",
             "method": "GET",
             "path": "/api/journals/<PUBLIC_JOURNAL_ID>",
-            "expect": { "status": 200, "message": "Journal retrieved successfully", "json": { "data._id": "<PUBLIC_JOURNAL_ID>", "data.view": "full" }, "type": { "data.chapters": "array" } }
+            "expect": { "status": 200, "message": "Journal retrieved successfully", "json": { "data._id": "<PUBLIC_JOURNAL_ID>", "data.view": "full", "data.viewer.followStatus": "active" }, "type": { "data.chapters": "array" } }
         },
         {
             "step": "2",

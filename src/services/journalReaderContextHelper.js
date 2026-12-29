@@ -56,17 +56,18 @@ const blockedUserIds = async (userId, session) => {
 const loadReaderContextForJournal = async (userId, journal, session) => {
     // One query at a time. Comment, like, and save call this inside a transaction.
     const relationships = await loadRelationships(userId, [journal.authorId], session)
-    const activeFollow = await Follow.exists({ followerId: userId, journalId: journal._id, status: "active" }).session(session)
+    const follow = await Follow.findOne({ followerId: userId, journalId: journal._id }).select("status").session(session).lean()
     const subscribedAuthorIds = await loadSubscribedAuthorIds(userId, [journal.authorId], session)
 
     return {
         relationships, // A Set of Blocked and Connected Users
-        followedIds: new Set(activeFollow ? [journal._id.toString()] : []), // A Set so policy code can use .has(journalId).
+        followStatus: follow?.status ?? null, // "pending", "active" or null
+        followedIds: new Set(follow?.status === "active" ? [journal._id.toString()] : []), // A Set so policy code can use .has(journalId). A pending request is not a follow.
         subscribedAuthorIds // A Set of Author IDs the user has paid for
     }
 }
 
-// The four flags resolveJournalAccess stores on the request. Middleware uses this without a session.
+// The flags and follow status resolveJournalAccess stores on the request. Middleware uses this without a session.
 const loadAccessFlagsForJournal = async (userId, journal) => {
     const context = await loadReaderContextForJournal(userId, journal)
     const key = participantKey(userId, journal.authorId)
@@ -75,6 +76,7 @@ const loadAccessFlagsForJournal = async (userId, journal) => {
         isBlocked: context.relationships.blocked.has(key),
         isFriend: context.relationships.friends.has(key),
         isFollower: context.followedIds.has(journal._id.toString()),
+        followStatus: context.followStatus,
         isSubscriber: context.subscribedAuthorIds.has(journal.authorId.toString())
     }
 }

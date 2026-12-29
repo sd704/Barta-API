@@ -40,7 +40,7 @@ const resolveJournalAccess = async (req, res, next) => {
 
     // Logged In user is Author, Author has full access
     if (journal.authorId.equals(userId)) {
-        req.journalAccess = { mode: "full", isAuthor: true, isFriend: false, isFollower: false, isSubscriber: false }
+        req.journalAccess = { mode: "full", isAuthor: true, isFriend: false, isFollower: false, followStatus: null, isSubscriber: false }
         return next()
     }
 
