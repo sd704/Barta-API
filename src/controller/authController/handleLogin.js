@@ -18,7 +18,7 @@ const handleLogin = async (req, res, next) => {
 
     const token = await userObj.getJWT()
     setLoginCookie(res, token)
-    res.status(200).json({ message: `Login Successful!`, data: userObj.filterSafeData() })
+    res.status(200).json({ message: `Login Successful!`, data: userObj.filterOwnData() })
 }
 
 module.exports = { handleLogin }

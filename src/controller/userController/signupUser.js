@@ -21,7 +21,7 @@ const signupUser = async (req, res, next) => {
 
     const token = await user.getJWT()
     setLoginCookie(res, token)
-    res.status(201).json({ message: `User data saved successfully`, data: savedUser.filterSafeData() })
+    res.status(201).json({ message: `User data saved successfully`, data: savedUser.filterOwnData() })
 }
 
 module.exports = { signupUser }

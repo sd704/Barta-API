@@ -367,6 +367,79 @@
             "path": "/api/users",
             "body": { "pfp": null },
             "expect": { "status": 200, "json": { "updatedFields": { "pfp": null } } }
+        },
+        {
+            "step": "23",
+            "title": "Notification toasts are on for a new account",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/users",
+            "expect": { "status": 200, "json": { "data.notificationToasts": true } }
+        },
+        {
+            "step": "23b",
+            "title": "Alice turns notification toasts off",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "notificationToasts": false },
+            "expect": {
+                "status": 200,
+                "message": "User data updated successfully",
+                "json": { "updatedFields": { "notificationToasts": false }, "data.notificationToasts": false }
+            }
+        },
+        {
+            "step": "23c",
+            "title": "The setting is saved",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/users",
+            "expect": { "status": 200, "json": { "data.notificationToasts": false } }
+        },
+        {
+            "step": "23d",
+            "title": "Another person does not get the setting",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/id?id=<ALICE_ID>",
+            "expect": { "status": 200, "json": { "data._id": "<ALICE_ID>" }, "absent": ["data.notificationToasts"] }
+        },
+        {
+            "step": "23e",
+            "title": "The same setting again is not an update",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "notificationToasts": false },
+            "expect": { "status": 400, "message": "No valid fields provided to update" }
+        },
+        {
+            "step": "23f",
+            "title": "A setting that is not true or false is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "notificationToasts": "false" },
+            "expect": { "status": 400, "message": "notificationToasts must be true or false" }
+        },
+        {
+            "step": "23g",
+            "title": "A null setting is rejected",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "notificationToasts": null },
+            "expect": { "status": 400, "message": "notificationToasts must be true or false" }
+        },
+        {
+            "step": "23h",
+            "title": "Alice turns notification toasts on again",
+            "as": "Alice",
+            "method": "PATCH",
+            "path": "/api/users",
+            "body": { "notificationToasts": true },
+            "expect": { "status": 200, "json": { "updatedFields": { "notificationToasts": true } } }
         }
     ]
 }

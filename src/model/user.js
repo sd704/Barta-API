@@ -37,7 +37,8 @@ const userSchema = new mongoose.Schema({
         }
     },
     lastSeen: { type: Date },
-    pfp: { type: String, trim: true }
+    pfp: { type: String, trim: true },
+    notificationToasts: { type: Boolean, default: true } // Owner's setting. Not in SAFE_DATA, so others never get it.
 }, {
     timestamps: true
 })
@@ -61,9 +62,14 @@ userSchema.methods.filterSafeData = function () {
     return Object.fromEntries(Object.entries(userObj.toJSON()).filter(([key]) => SAFE_DATA.includes(key)))
 }
 
-// One safe profile, plus the changed fields taken from it.
+// The safe profile plus the settings. Only for answers that go to this user.
+userSchema.methods.filterOwnData = function () {
+    return { ...this.filterSafeData(), notificationToasts: this.notificationToasts }
+}
+
+// The user's own data, plus the changed fields taken from it.
 userSchema.methods.filterUpdates = function (updates) {
-    const data = this.filterSafeData()
+    const data = this.filterOwnData()
     const updatedFields = Object.fromEntries(Object.keys(updates).map(field => [field, data[field] ?? null]))
     if (updates.firstName !== undefined || updates.lastName !== undefined) {
         updatedFields.fullName = data.fullName // A first or last name change also includes fullName.

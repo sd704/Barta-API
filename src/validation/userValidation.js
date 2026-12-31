@@ -74,7 +74,7 @@ const parseSignupBody = (body) => {
     return { ...profile, email, password }
 }
 
-// Profile update body. Returns the sent profile fields, cleaned. null means clear.
+// Profile update body. Returns the sent profile fields and settings, cleaned. null means clear.
 // email, password, and other fields are ignored.
 const parseProfileUpdateBody = (body) => {
     if (!isPlainObject(body)) throw new Error("Request body must be an object")
@@ -82,6 +82,13 @@ const parseProfileUpdateBody = (body) => {
     const updates = {}
     for (const field of ALLOWED_UPDATES) {
         if (body[field] !== undefined) updates[field] = profileValue(field, body[field])
+    }
+
+    // A setting is on or off, so null is rejected too
+    const toasts = body.notificationToasts
+    if (toasts !== undefined) {
+        if (typeof toasts !== "boolean") throw new Error("notificationToasts must be true or false")
+        updates.notificationToasts = toasts
     }
 
     return updates
