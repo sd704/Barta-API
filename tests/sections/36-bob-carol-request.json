@@ -15,7 +15,7 @@
             "title": "Carol sees it in received requests",
             "as": "Carol",
             "method": "GET",
-            "path": "/api/connections/received?page=1&limit=10",
+            "path": "/api/connections/received?limit=10",
             "expect": { "status": 200, "message": "List of connection requests received", "has": { "data": { "_id": "<BOB_ID>" } } }
         },
         {
@@ -23,7 +23,7 @@
             "title": "Bob sees it in sent requests",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/connections/sent?page=1&limit=10",
+            "path": "/api/connections/sent?limit=10",
             "expect": { "status": 200, "message": "List of connection requests sent", "has": { "data": { "_id": "<CAROL_ID>" } } }
         },
         {
@@ -56,7 +56,7 @@
             "title": "Bob sees Carol in friends",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/connections/accepted?page=1&limit=10",
+            "path": "/api/connections/accepted?limit=10",
             "expect": { "status": 200, "message": "List of connected users", "has": { "data": { "_id": "<CAROL_ID>" } } }
         },
         {
@@ -64,7 +64,7 @@
             "title": "Carol sees Bob in friends",
             "as": "Carol",
             "method": "GET",
-            "path": "/api/connections/accepted?page=1&limit=10",
+            "path": "/api/connections/accepted?limit=10",
             "expect": { "status": 200, "message": "List of connected users", "has": { "data": { "_id": "<BOB_ID>" } } }
         },
         {
@@ -72,7 +72,7 @@
             "title": "Bob's suggestion feed leaves Carol out",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/connections/feed?page=1&limit=10",
+            "path": "/api/connections/feed?limit=10",
             "expect": { "status": 200, "message": "List of connection suggestions", "hasNo": { "data": { "_id": "<CAROL_ID>" } } }
         },
         {

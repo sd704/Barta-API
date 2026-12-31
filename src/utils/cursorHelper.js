@@ -20,7 +20,24 @@ const decodeCursor = (value) => {
     return { updatedAt, _id: new mongoose.Types.ObjectId(id) }
 }
 
+// Same idea for lists sorted by name: base64url "id|fullName". The id comes first, because a name can contain "|".
+const encodeNameCursor = (user) => Buffer.from(`${user._id}|${user.fullName}`).toString("base64url")
+
+// Reverse of encodeNameCursor. Throws an Error for anything that is not a cursor we made.
+const decodeNameCursor = (value) => {
+    if (typeof value !== "string" || !value) throw new Error("Invalid cursor")
+
+    const text = Buffer.from(value, "base64url").toString("utf8")
+    const split = text.indexOf("|")
+    const id = split === -1 ? null : normalizeId(text.slice(0, split))
+    if (!id) throw new Error("Invalid cursor")
+
+    return { fullName: text.slice(split + 1), _id: new mongoose.Types.ObjectId(id) }
+}
+
 module.exports = {
     encodeCursor,
-    decodeCursor
+    decodeCursor,
+    encodeNameCursor,
+    decodeNameCursor
 }

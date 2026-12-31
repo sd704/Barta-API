@@ -1,13 +1,13 @@
-const { BlockList } = require("../../model/blocklist")
+const { blockedIds } = require("../../services/connectionServices/peopleIdsService")
+const { readPeoplePage } = require("../../services/connectionServices/peoplePageService")
 const { blockedUserCard } = require("../../utils/publicProfileHelper")
 
 const blockedUsers = async (req, res, next) => {
-    const userId = req.userObj._id
-    const searchResult = await BlockList.find({
-        senderId: userId
-    }).select("receiverId").populate("receiverId", "_id firstName lastName fullName pfp email").skip(req.pagination.skip).limit(req.pagination.limit).lean()
-    const responseObj = searchResult.filter(item => item.receiverId).map(item => blockedUserCard(item.receiverId))
-    return res.status(200).json({ message: `List of blocked users`, data: responseObj })
+    const ids = await blockedIds(req.userObj._id)
+    const { data, nextCursor } = await readPeoplePage({
+        idQuery: { $in: ids }, fields: "_id firstName lastName fullName pfp email", limit: req.pagination.limit, before: req.peopleCursor
+    })
+    return res.status(200).json({ message: `List of blocked users`, data: data.map(blockedUserCard), nextCursor })
 }
 
 module.exports = { blockedUsers }

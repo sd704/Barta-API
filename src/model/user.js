@@ -2,7 +2,7 @@ const mongoose = require('mongoose')
 const validator = require('validator')
 const jwt = require('jsonwebtoken')
 const JWTKEY = process.env.JWTKEY
-const { SAFE_DATA, AGE_MIN, AGE_MAX, LOGIN_LIFE_SECONDS } = require("../utils/constant")
+const { SAFE_DATA, AGE_MIN, AGE_MAX, LOGIN_LIFE_SECONDS, NAME_COLLATION } = require("../utils/constant")
 
 const userSchema = new mongoose.Schema({
     firstName: { type: String, trim: true, required: true },
@@ -42,6 +42,9 @@ const userSchema = new mongoose.Schema({
 }, {
     timestamps: true
 })
+
+// People lists: name order, then _id
+userSchema.index({ fullName: 1, _id: 1 }, { collation: NAME_COLLATION })
 
 // This function executes before model.save()
 userSchema.pre("validate", function () {

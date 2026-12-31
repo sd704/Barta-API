@@ -96,7 +96,7 @@
             "title": "Alice sees Dave in her block list",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/connections/blocked?page=1&limit=10",
+            "path": "/api/connections/blocked?limit=10",
             "note": "Each item has only _id, firstName, lastName, fullName, pfp and email.",
             "expect": {
                 "status": 200,

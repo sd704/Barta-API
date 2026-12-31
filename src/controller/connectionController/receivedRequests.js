@@ -1,17 +1,13 @@
-const { Connection } = require("../../model/connection")
+const { receivedIds } = require("../../services/connectionServices/peopleIdsService")
+const { readPeoplePage } = require("../../services/connectionServices/peoplePageService")
 const { PERSON_CARD_FIELDS } = require("../../utils/constant")
 
 const receivedRequests = async (req, res, next) => {
-    const userId = req.userObj._id
-    const userBlockList = req.userBlockList
-
-    const searchResult = await Connection.find({
-        senderId: { $nin: userBlockList }, receiverId: userId, status: "interested"
-    }).select("senderId").populate("senderId", PERSON_CARD_FIELDS).skip(req.pagination.skip).limit(req.pagination.limit).lean()
-
-    // There can be a 'null' case, a user send a request, but the user does not exist anymore -> filter
-    const responseObj = searchResult.filter(item => item.senderId).map(item => item.senderId)
-    return res.status(200).json({ message: `List of connection requests received`, data: responseObj })
+    const ids = await receivedIds(req.userObj._id, req.userBlockList)
+    const { data, nextCursor } = await readPeoplePage({
+        idQuery: { $in: ids }, fields: PERSON_CARD_FIELDS, limit: req.pagination.limit, before: req.peopleCursor
+    })
+    return res.status(200).json({ message: `List of connection requests received`, data, nextCursor })
 }
 
 module.exports = { receivedRequests }

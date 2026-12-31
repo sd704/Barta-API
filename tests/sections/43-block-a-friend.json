@@ -138,7 +138,7 @@
       "title": "Alice's friend list leaves Carol out",
       "as": "Alice",
       "method": "GET",
-      "path": "/api/connections/accepted?page=1&limit=10",
+      "path": "/api/connections/accepted?limit=10",
       "expect": {
         "status": 200,
         "hasNo": {
@@ -153,7 +153,7 @@
       "title": "Carol's friend list leaves Alice out",
       "as": "Carol",
       "method": "GET",
-      "path": "/api/connections/accepted?page=1&limit=10",
+      "path": "/api/connections/accepted?limit=10",
       "expect": {
         "status": 200,
         "hasNo": {
@@ -292,7 +292,7 @@
       "title": "Carol's friend list has Alice again",
       "as": "Carol",
       "method": "GET",
-      "path": "/api/connections/accepted?page=1&limit=10",
+      "path": "/api/connections/accepted?limit=10",
       "expect": {
         "status": 200,
         "has": {
@@ -334,7 +334,7 @@
       "title": "Alice sees the request",
       "as": "Alice",
       "method": "GET",
-      "path": "/api/connections/received?page=1&limit=10",
+      "path": "/api/connections/received?limit=10",
       "expect": {
         "status": 200,
         "message": "List of connection requests received",
@@ -361,7 +361,7 @@
       "title": "Alice's received list leaves Dave out",
       "as": "Alice",
       "method": "GET",
-      "path": "/api/connections/received?page=1&limit=10",
+      "path": "/api/connections/received?limit=10",
       "expect": {
         "status": 200,
         "hasNo": {
@@ -376,7 +376,7 @@
       "title": "Dave's sent list leaves Alice out",
       "as": "Dave",
       "method": "GET",
-      "path": "/api/connections/sent?page=1&limit=10",
+      "path": "/api/connections/sent?limit=10",
       "expect": {
         "status": 200,
         "hasNo": {
@@ -391,7 +391,7 @@
       "title": "Alice's blocked list has Dave",
       "as": "Alice",
       "method": "GET",
-      "path": "/api/connections/blocked?page=1&limit=10",
+      "path": "/api/connections/blocked?limit=10",
       "expect": {
         "status": 200,
         "message": "List of blocked users",
@@ -430,7 +430,7 @@
       "title": "Dave's request is back in Alice's received list",
       "as": "Alice",
       "method": "GET",
-      "path": "/api/connections/received?page=1&limit=10",
+      "path": "/api/connections/received?limit=10",
       "expect": {
         "status": 200,
         "has": {

@@ -1,29 +1,13 @@
-const { User } = require("../../model/user")
-const { Connection } = require("../../model/connection")
+const { hiddenFromFeedIds } = require("../../services/connectionServices/peopleIdsService")
+const { readPeoplePage } = require("../../services/connectionServices/peoplePageService")
 const { PERSON_CARD_FIELDS } = require("../../utils/constant")
 
 const suggestedUsers = async (req, res, next) => {
-    const userId = req.userObj._id
-    const userBlockList = req.userBlockList
-
-    const connectionList = await Connection.find({
-        $or: [{ senderId: userId }, { receiverId: userId }]
-    }).select(["senderId", "receiverId"]).lean()
-
-    const hiddenUsers = new Set()
-    connectionList.forEach((item) => {
-        hiddenUsers.add(item.senderId.toString())
-        hiddenUsers.add(item.receiverId.toString())
+    const hiddenIds = await hiddenFromFeedIds(req.userObj._id, req.userBlockList)
+    const { data, nextCursor } = await readPeoplePage({
+        idQuery: { $nin: hiddenIds }, fields: PERSON_CARD_FIELDS, limit: req.pagination.limit, before: req.peopleCursor
     })
-
-    hiddenUsers.add(userId.toString())
-
-    // Search users where ID -> Not In Array
-    const searchResult = await User.find({
-        _id: { $nin: [...hiddenUsers, ...userBlockList] }
-    }).select(PERSON_CARD_FIELDS).skip(req.pagination.skip).limit(req.pagination.limit).lean()
-
-    return res.status(200).json({ message: `List of connection suggestions`, data: searchResult })
+    return res.status(200).json({ message: `List of connection suggestions`, data, nextCursor })
 }
 
 module.exports = { suggestedUsers }

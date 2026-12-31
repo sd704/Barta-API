@@ -3,6 +3,7 @@ const { sentRequests } = require("./sentRequests")
 const { existingConnections } = require("./existingConnections")
 const { suggestedUsers } = require("./suggestedUsers")
 const { blockedUsers } = require("./blockedUsers")
+const { connectionCounts } = require("./connectionCounts")
 const { getConnectionStatus } = require("./getConnectionStatus")
 
 module.exports = {
@@ -11,5 +12,6 @@ module.exports = {
     existingConnections,
     suggestedUsers,
     blockedUsers,
+    connectionCounts,
     getConnectionStatus
 }

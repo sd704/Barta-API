@@ -1,13 +1,13 @@
 {
     "section": 8,
-    "title": "Connection lists: bad page and limit values are replaced, never refused",
+    "title": "Connection lists: limit, cursor and counts",
     "steps": [
         {
             "step": "1",
             "title": "Carol opens requests she has received",
             "as": "Carol",
             "method": "GET",
-            "path": "/api/connections/received?page=1&limit=10",
+            "path": "/api/connections/received?limit=10",
             "expect": { "status": 200, "message": "List of connection requests received", "hasNo": { "data": { "_id": "<ALICE_ID>" } } },
             "note": "Alice is not listed, because Carol already accepted her."
         },
@@ -16,7 +16,7 @@
             "title": "Alice opens requests she has sent",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/connections/sent?page=1&limit=10",
+            "path": "/api/connections/sent?limit=10",
             "expect": { "status": 200, "message": "List of connection requests sent", "hasNo": { "data": { "_id": "<CAROL_ID>" } } },
             "note": "Carol is not listed, because that request is already accepted."
         },
@@ -25,7 +25,7 @@
             "title": "Alice opens her friends",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/connections/accepted?page=1&limit=10",
+            "path": "/api/connections/accepted?limit=10",
             "expect": { "status": 200, "message": "List of connected users", "has": { "data": { "_id": "<CAROL_ID>" } } }
         },
         {
@@ -33,7 +33,7 @@
             "title": "Bob opens the suggestion feed",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/connections/feed?page=1&limit=10",
+            "path": "/api/connections/feed?limit=10",
             "expect": { "status": 200, "message": "List of connection suggestions", "maxLength": { "data": 10 }, "hasNo": { "data": { "_id": "<BOB_ID>" } } },
             "note": "Bob himself is excluded. Anyone with a connection row with Bob is excluded."
         },
@@ -87,28 +87,29 @@
         },
         {
             "step": "8",
-            "title": "A page past the end is empty",
+            "title": "The last page has no cursor",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/connections/accepted?page=2&limit=1",
-            "expect": { "status": 200, "message": "List of connected users", "length": { "data": 0 } },
-            "note": "Carol is the only friend, so she is on page 1."
+            "path": "/api/connections/accepted?limit=1",
+            "expect": { "status": 200, "message": "List of connected users", "length": { "data": 1 }, "json": { "nextCursor": null } },
+            "note": "Carol is the only friend, so one page of 1 is the last page."
         },
         {
             "step": "9",
-            "title": "A page or limit that is not a number falls back to the defaults",
+            "title": "A limit that is not a number becomes the default",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/connections/accepted?page=abc&limit=xyz",
+            "path": "/api/connections/accepted?limit=xyz",
             "expect": { "status": 200, "message": "List of connected users", "maxLength": { "data": 10 }, "has": { "data": { "_id": "<CAROL_ID>" } } }
         },
         {
             "step": "9b",
-            "title": "Page 0 becomes page 1",
+            "title": "A page number is ignored",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/connections/accepted?page=0",
-            "expect": { "status": 200, "message": "List of connected users", "maxLength": { "data": 10 }, "has": { "data": { "_id": "<CAROL_ID>" } } }
+            "path": "/api/connections/accepted?page=2",
+            "expect": { "status": 200, "message": "List of connected users", "has": { "data": { "_id": "<CAROL_ID>" } } },
+            "note": "These lists use before and nextCursor instead of page."
         },
         {
             "step": "9c",
@@ -123,8 +124,115 @@
             "title": "Alice's block list is empty after the unblock",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/connections/blocked?page=1&limit=10",
+            "path": "/api/connections/blocked?limit=10",
             "expect": { "status": 200, "message": "List of blocked users", "length": { "data": 0 } }
+        },
+        {
+            "step": "11a",
+            "title": "A cursor we did not make is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/feed?before=xyz",
+            "expect": { "status": 400, "message": "Invalid cursor" }
+        },
+        {
+            "step": "11b",
+            "title": "An empty cursor is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/blocked?before=",
+            "expect": { "status": 400, "message": "Invalid cursor" }
+        },
+        {
+            "step": "12a",
+            "title": "Alice reads the size of each list",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/counts",
+            "expect": { "status": 200, "message": "Connection counts", "json": { "data.received": 0, "data.sent": 0, "data.accepted": 1, "data.blocked": 0 }, "type": { "data.feed": "number" } }
+        },
+        {
+            "step": "12b",
+            "title": "Alice blocks Bob",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<BOB_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "12c",
+            "title": "Alice blocks Dave",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<DAVE_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "12d",
+            "title": "The blocked count follows",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/counts",
+            "expect": { "status": 200, "json": { "data.accepted": 1, "data.blocked": 2 } }
+        },
+        {
+            "step": "12e",
+            "title": "The person who was blocked does not see it in the counts",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/connections/counts",
+            "expect": { "status": 200, "json": { "data.blocked": 0 } }
+        },
+        {
+            "step": "13a",
+            "title": "Alice reads the first page of one blocked person",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/blocked?limit=1",
+            "expect": { "status": 200, "length": { "data": 1 }, "type": { "nextCursor": "string" } },
+            "save": { "PEOPLE_CURSOR": "nextCursor", "FIRST_BLOCKED_ID": "data.0._id" }
+        },
+        {
+            "step": "13b",
+            "title": "The next page has the other one, and is the last",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/blocked?limit=1&before=<PEOPLE_CURSOR>",
+            "expect": { "status": 200, "length": { "data": 1 }, "hasNo": { "data": { "_id": "<FIRST_BLOCKED_ID>" } }, "json": { "nextCursor": null } },
+            "save": { "SECOND_BLOCKED_ID": "data.0._id" }
+        },
+        {
+            "step": "13c",
+            "title": "Alice unblocks the first one, partway down the list",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<FIRST_BLOCKED_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "13d",
+            "title": "The next page is the same as before, nobody is skipped",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/blocked?limit=1&before=<PEOPLE_CURSOR>",
+            "expect": { "status": 200, "length": { "data": 1 }, "json": { "data.0._id": "<SECOND_BLOCKED_ID>", "nextCursor": null } },
+            "note": "With page numbers, the second person would have moved to page 1 and page 2 would be empty."
+        },
+        {
+            "step": "13e",
+            "title": "Alice unblocks the other one",
+            "as": "Alice",
+            "method": "DELETE",
+            "path": "/api/blocks/<SECOND_BLOCKED_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "13f",
+            "title": "The block list is empty again",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/connections/counts",
+            "expect": { "status": 200, "json": { "data.accepted": 1, "data.blocked": 0 } }
         }
     ]
 }
