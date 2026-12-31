@@ -1,7 +1,7 @@
 const { Notification } = require("../../model/notification")
-const { asObjectId, dedupKeyFor } = require("../notificationHelpers")
+const { asObjectId, uniqueIds, dedupKeyFor } = require("../notificationHelpers")
 const { retract } = require("../notificationDeliveryService")
-const { followGroupStatus, dropFollowMember, hideFollowFace } = require("./followGroupRowHelper")
+const { followGroupStatus, dropFollowMembersFromRow, hideFollowFace } = require("./followGroupRowHelper")
 
 // Load follow groups
 const findFollowGroups = async (recipientId, actorId) => {
@@ -22,7 +22,7 @@ const findFollowGroups = async (recipientId, actorId) => {
 const dropFollowMembers = async (recipientId, actorId) => {
     const groups = await findFollowGroups(recipientId, actorId) // Load all related notification rows
     for (const group of groups) {
-        await dropFollowMember(group, actorId)
+        await dropFollowMembersFromRow(group, [actorId])
     }
 }
 
@@ -35,26 +35,28 @@ const hideFollowFaces = async (recipientId, actorId) => {
 
 }
 
-// Takes one person out of one journal's followed row, or its request row.
-// Used when the author approves, rejects, or removes that one person.
-const removeFromFollowGroup = async ({ journalId, authorId, followerId, type }) => {
+// Takes these people out of one journal's followed row, or its request row. Used when the author approves everyone who is waiting.
+const removeManyFromFollowGroup = async ({ journalId, authorId, followerIds, type }) => {
 
     const recipient = asObjectId(authorId)
-    const actor = asObjectId(followerId)
+    const actors = uniqueIds(followerIds).map(asObjectId)
 
     const dedupKey = (type === "journey_followed") ?
         dedupKeyFor.journeyFollowed(journalId) :
         dedupKeyFor.followRequest(journalId)
 
-    if (!recipient || !actor || !dedupKey || !followGroupStatus[type]) return null
+    if (!recipient || !actors.length || !dedupKey || !followGroupStatus[type]) return null
 
-    // Match row where person exists
-    const group = await Notification.findOne({ recipientId: recipient, dedupKey, seenActorIds: actor })
+    // Match row where at least one of them exists
+    const group = await Notification.findOne({ recipientId: recipient, dedupKey, seenActorIds: { $in: actors } })
         .select("_id recipientId journalId type seenActorIds")
         .lean()
 
-    return (group ? await dropFollowMember(group, actor) : null) // Drop user and return updated row
+    return (group ? await dropFollowMembersFromRow(group, actors) : null) // Drop them and return updated row
 }
+
+// The same for one person. Used when the author approves, rejects, or removes that one person.
+const removeFromFollowGroup = ({ followerId, ...rest }) => removeManyFromFollowGroup({ ...rest, followerIds: [followerId] })
 
 // A follow ended: unfollow, a withdrawn request, reject, remove, or a friendship that ended.
 // The author's group row loses this person and stays where it is. No separate "unfollowed" notification is created.
@@ -76,5 +78,6 @@ module.exports = {
     dropFollowMembers,
     hideFollowFaces,
     removeFromFollowGroup,
+    removeManyFromFollowGroup,
     retractFollow
 }

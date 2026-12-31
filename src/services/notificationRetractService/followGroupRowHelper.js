@@ -49,12 +49,13 @@ const writeFollowFaces = async (group, faces, members) => {
     return row
 }
 
-// Remove from follow notif when -> unfollow, withdrawn request, reject, remove, or deleted account.
-// ID removed from seenActorIds, the count drops, and the next follower fills actors.
-const dropFollowMember = async (group, actorId) => {
+// Remove from follow notif when -> approved, unfollow, withdrawn request, reject, remove, or deleted account.
+// IDs removed from seenActorIds, the count drops, and the next follower fills actors.
+const dropFollowMembersFromRow = async (group, actorIds) => {
 
     const status = followGroupStatus[group.type] // The status this row represents
-    const members = (group.seenActorIds || []).filter(id => !id.equals(actorId))
+    const leaving = new Set(actorIds.map(id => id.toString()))
+    const members = (group.seenActorIds || []).filter(id => !leaving.has(id.toString()))
 
     // If nobody left, remove the whole row
     if (members.length === 0) {
@@ -85,6 +86,6 @@ const hideFollowFace = async (group, actorId) => {
 
 module.exports = {
     followGroupStatus,
-    dropFollowMember,
+    dropFollowMembersFromRow,
     hideFollowFace
 }

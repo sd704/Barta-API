@@ -6,8 +6,9 @@ const { runInTransaction } = require("../../utils/transactionHelper")
 const { PUBLIC_PROFILE_FIELDS } = require("../../utils/constant")
 const { displayName } = require("../../utils/publicProfileHelper")
 const { incrementFollowerCount, decrementFollowerCount } = require("../followCounterHelper")
+const { approvePendingFollows } = require("../pendingFollowHelper")
 const { notify } = require("../notificationWriteService")
-const { retractFollow, removeFromFollowGroup } = require("../notificationRetractService")
+const { retractFollow, removeFromFollowGroup, removeManyFromFollowGroup } = require("../notificationRetractService")
 const { dedupKeyFor } = require("../notificationHelpers")
 
 // The author's decision on one follower. Block doesn't affect this review.
@@ -80,7 +81,35 @@ const notifyFollowReview = async ({ journalId, authorId, followerId, action }) =
     await retractFollow({ journalId, authorId, followerId })
 }
 
+// The author approves everyone who is waiting. Returns their ids, newest request first. Empty when nobody is waiting.
+const approveAllRequests = async ({ journalId, authorId }) => {
+    return runInTransaction(async session => {
+        const journal = await Journal.exists({ _id: journalId, authorId }).session(session)
+        if (!journal) throw httpError(404, "Journal does not exist")
+
+        const followerIds = await approvePendingFollows(journalId, session)
+        await incrementFollowerCount(journalId, session, followerIds.length)
+        return followerIds
+    })
+}
+
+// After commit. followerIds is what approveAllRequests returned.
+const notifyAllApproved = async ({ journalId, authorId, followerIds }) => {
+
+    // Only these people leave the request row. Someone who asked a moment later stays in it.
+    await removeManyFromFollowGroup({ journalId, authorId, followerIds, type: "follow_request" })
+    await notify({
+        type: "follow_approved",
+        recipientIds: followerIds,
+        actorId: authorId,
+        refs: { journalId },
+        dedupKey: dedupKeyFor.followApproved(journalId)
+    })
+}
+
 module.exports = {
     reviewFollowRequest,
-    notifyFollowReview
+    notifyFollowReview,
+    approveAllRequests,
+    notifyAllApproved
 }

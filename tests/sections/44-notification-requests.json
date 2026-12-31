@@ -2733,7 +2733,7 @@
     },
     {
       "step": "29b",
-      "title": "Alice's Comments filter lists both comments and no replies",
+      "title": "Alice's Comments filter lists both comments and Carol's reply",
       "as": "Alice",
       "method": "GET",
       "path": "/api/notifications?filter=comments&limit=50",
@@ -2748,13 +2748,26 @@
             {
               "type": "post_comment",
               "comment._id": "<NOTIF_COMMENT_ID>"
+            },
+            {
+              "type": "comment_reply",
+              "comment.text": "Carol joins the thread"
             }
           ]
-        },
-        "hasNo": {
-          "data": {
-            "type": "comment_reply"
-          }
+        }
+      }
+    },
+    {
+      "step": "29c",
+      "title": "The Comments count includes replies",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications/counts",
+      "expect": {
+        "status": 200,
+        "min": {
+          "data.counts.comments.total": 3,
+          "data.counts.replies.total": 1
         }
       }
     },
@@ -5698,7 +5711,404 @@
       }
     },
     {
-      "step": "46f",
+      "step": "47a",
+      "title": "Alice creates a journal with approved followers",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/journals",
+      "body": {
+        "title": "Approve All Lab",
+        "about": "Journal with several requests",
+        "category": "Career",
+        "visibility": "selected",
+        "chapters": [
+          "One"
+        ]
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "APPROVE_ALL_ID": "data._id"
+      }
+    },
+    {
+      "step": "47b",
+      "title": "Approve all with nobody waiting",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<APPROVE_ALL_ID>/approveAll",
+      "expect": {
+        "status": 200,
+        "message": "No pending follow requests",
+        "json": {
+          "data.approvedCount": 0
+        }
+      }
+    },
+    {
+      "step": "47c",
+      "title": "Bob asks to follow the approval journal",
+      "as": "Bob",
+      "method": "POST",
+      "path": "/api/journals/<APPROVE_ALL_ID>/follow",
+      "expect": {
+        "status": 201,
+        "json": {
+          "data.status": "pending"
+        }
+      }
+    },
+    {
+      "step": "47d",
+      "title": "Carol asks to follow the approval journal",
+      "as": "Carol",
+      "method": "POST",
+      "path": "/api/journals/<APPROVE_ALL_ID>/follow",
+      "expect": {
+        "status": 201,
+        "json": {
+          "data.status": "pending"
+        }
+      }
+    },
+    {
+      "step": "47e",
+      "title": "Dave asks to follow, and the request row has three people",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Dave",
+              "method": "POST",
+              "path": "/api/journals/<APPROVE_ALL_ID>/follow",
+              "expect": {
+                "status": 201,
+                "json": {
+                  "data.status": "pending"
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:update",
+            "match": {
+              "notification.type": "follow_request",
+              "notification.actorCount": 3
+            },
+            "save": {
+              "APPROVE_ALL_ROW_ID": "notification._id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "47f",
+      "title": "Carol cannot approve all",
+      "as": "Carol",
+      "method": "PATCH",
+      "path": "/api/journals/<APPROVE_ALL_ID>/approveAll",
+      "expect": {
+        "status": 403,
+        "message": "Only the journal author can perform this action"
+      }
+    },
+    {
+      "step": "47g",
+      "title": "Approve all needs a login",
+      "as": "Logged out",
+      "method": "PATCH",
+      "path": "/api/journals/<APPROVE_ALL_ID>/approveAll",
+      "expect": {
+        "status": 401
+      }
+    },
+    {
+      "step": "47h",
+      "title": "Approve all with a bad journal id",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<BAD_ID>/approveAll",
+      "expect": {
+        "status": 400
+      }
+    },
+    {
+      "step": "47i",
+      "title": "Approve all on a missing journal",
+      "as": "Alice",
+      "method": "PATCH",
+      "path": "/api/journals/<MISSING_ID>/approveAll",
+      "expect": {
+        "status": 404,
+        "message": "Journal does not exist"
+      }
+    },
+    {
+      "step": "47j",
+      "title": "Alice approves all three",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Alice",
+              "method": "PATCH",
+              "path": "/api/journals/<APPROVE_ALL_ID>/approveAll",
+              "expect": {
+                "status": 200,
+                "message": "3 follow requests were approved",
+                "json": {
+                  "data.approvedCount": 3
+                }
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "bob",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved"
+            },
+            "json": {
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<APPROVE_ALL_ID>"
+            }
+          },
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved"
+            },
+            "json": {
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<APPROVE_ALL_ID>"
+            }
+          },
+          {
+            "client": "dave",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "follow_approved"
+            },
+            "json": {
+              "notification.actor._id": "<ALICE_ID>",
+              "notification.journal._id": "<APPROVE_ALL_ID>"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:remove",
+            "match": {
+              "ids.0": "<APPROVE_ALL_ROW_ID>"
+            }
+          },
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "none": true
+          }
+        ]
+      },
+      "note": "Alice gets no summary row, because she approved them herself."
+    },
+    {
+      "step": "47k",
+      "title": "All three are active followers",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals/<APPROVE_ALL_ID>/followers?status=active",
+      "expect": {
+        "status": 200,
+        "length": {
+          "data": 3
+        },
+        "json": {
+          "pendingCount": 0
+        }
+      }
+    },
+    {
+      "step": "47l",
+      "title": "The follower count is 3",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/journals/<APPROVE_ALL_ID>",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.followerCount": 3
+        }
+      }
+    },
+    {
+      "step": "48a",
+      "title": "Nora signs up",
+      "as": "Logged out",
+      "method": "POST",
+      "path": "/api/users",
+      "body": {
+        "firstName": "Nora",
+        "lastName": "Mutual",
+        "email": "nora.api.test.<RUN>@example.com",
+        "password": "NoraTest1!"
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "NORA_ID": "data._id"
+      },
+      "storeCookieAs": "Nora"
+    },
+    {
+      "step": "48b",
+      "title": "Nora asks Carol to connect, with no mutual connections",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Nora",
+              "method": "POST",
+              "path": "/api/requests/<CAROL_ID>/interested",
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "carol",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "connection_request",
+              "notification.actor._id": "<NORA_ID>"
+            },
+            "json": {
+              "notification.mutualCount": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "48c",
+      "title": "Carol accepts Nora",
+      "as": "Carol",
+      "method": "PATCH",
+      "path": "/api/requests/<NORA_ID>/accepted",
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "step": "48d",
+      "title": "Nora asks Alice to connect, and Carol is a mutual connection",
+      "socket": {
+        "actions": [
+          {
+            "request": {
+              "as": "Nora",
+              "method": "POST",
+              "path": "/api/requests/<ALICE_ID>/interested",
+              "expect": {
+                "status": 200
+              }
+            }
+          }
+        ],
+        "expect": [
+          {
+            "client": "alice",
+            "event": "notification:new",
+            "match": {
+              "notification.type": "connection_request",
+              "notification.actor._id": "<NORA_ID>"
+            },
+            "json": {
+              "notification.mutualCount": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "step": "48e",
+      "title": "The list has the same mutual count",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "connection_request",
+            "actor._id": "<NORA_ID>",
+            "mutualCount": 1
+          }
+        }
+      }
+    },
+    {
+      "step": "48f",
+      "title": "Other rows have no mutual count",
+      "as": "Bob",
+      "method": "GET",
+      "path": "/api/notifications?filter=journals&limit=1",
+      "expect": {
+        "status": 200,
+        "json": {
+          "data.0.type": "follow_approved",
+          "data.0.mutualCount": null
+        }
+      }
+    },
+    {
+      "step": "48g",
+      "title": "Alice blocks Carol",
+      "as": "Alice",
+      "method": "POST",
+      "path": "/api/blocks/<CAROL_ID>",
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "step": "48h",
+      "title": "A blocked person is not counted",
+      "as": "Alice",
+      "method": "GET",
+      "path": "/api/notifications?filter=connections&limit=50",
+      "expect": {
+        "status": 200,
+        "has": {
+          "data": {
+            "type": "connection_request",
+            "actor._id": "<NORA_ID>",
+            "mutualCount": 0
+          }
+        }
+      }
+    },
+    {
+      "step": "48i",
+      "title": "Alice unblocks Carol",
+      "as": "Alice",
+      "method": "DELETE",
+      "path": "/api/blocks/<CAROL_ID>",
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "step": "49",
       "title": "The four clients disconnect",
       "socket": {
         "actions": [

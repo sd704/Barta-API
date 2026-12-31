@@ -3,6 +3,7 @@ const { Follow } = require("../../model/follow")
 const { ENTRY_VISIBILITY_BY_JOURNAL } = require("../../utils/constant")
 const { participantKey } = require("../../utils/participantKeyHelper")
 const { loadRelationships } = require("../journalReaderContextHelper")
+const { approvePendingFollows } = require("../pendingFollowHelper")
 
 // What the transaction did to followers. The notifications after commit are built from this.
 const NO_FOLLOWER_CHANGES = {
@@ -50,19 +51,10 @@ const removeAllFollowers = async (journal, session) => {
 
 // Nobody needs approval on a public journal, so everyone who was waiting is approved now.
 const approveAllPending = async (journal, session) => {
-    const pending = await Follow.find({ journalId: journal._id, status: "pending" }).select("followerId").sort({ createdAt: -1 }).session(session).lean()
+    const approvedFollowerIds = await approvePendingFollows(journal._id, session)
 
-    // Save before approving because after approval these IDs get mixed with already approved followers
-    const approvedFollowerIds = pending.map(follow => follow.followerId)
-
-    const approved = await Follow.updateMany(
-        { journalId: journal._id, status: "pending", followerId: { $in: approvedFollowerIds } },
-        { $set: { status: "active" } },
-        { session }
-    )
-
-    if (approved.modifiedCount) {
-        journal.$inc("followerCount", approved.modifiedCount) // Only active followers are counted.
+    if (approvedFollowerIds.length) {
+        journal.$inc("followerCount", approvedFollowerIds.length) // Only active followers are counted.
     }
 
     return { removedFollowerIds: [], approvedFollowerIds }

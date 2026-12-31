@@ -4,7 +4,7 @@ const { validateIds } = require("../middleware/paramValidation")
 const { pagination } = require("../middleware/pagination")
 const { validateLibraryJournalsQuery, validateLibraryBookmarksQuery, validateFollowerQuery, validateFollowDecision } = require("../middleware/engagementValidation")
 const { loadJournal, requireJournalAuthor, rejectJournalAuthor, resolveJournalAccess, requireEntriesAccess, loadEntryJournal, requireEntryReadAccess } = require("../middleware/journalAccess")
-const { followJournal, unfollowJournal, getFollowers, reviewFollower, likeEntry, unlikeEntry, saveEntry, unsaveEntry, getFollowedJournals, getSavedEntries } = require("../controller/engagementController")
+const { followJournal, unfollowJournal, getFollowers, reviewFollower, approveAllFollowers, likeEntry, unlikeEntry, saveEntry, unsaveEntry, getFollowedJournals, getSavedEntries } = require("../controller/engagementController")
 const REJECT_MSG = txt => `You cannot ${txt} your own journal`
 const engagementRouter = express.Router()
 
@@ -27,6 +27,9 @@ engagementRouter.get("/api/journals/:jid/followers",
 
 engagementRouter.patch("/api/journals/:jid/followers/:uid",
     tokenAuth, validateIds("jid", "uid"), validateFollowDecision, loadJournal, requireJournalAuthor, reviewFollower)
+
+engagementRouter.patch("/api/journals/:jid/approveAll",
+    tokenAuth, validateIds("jid"), loadJournal, requireJournalAuthor, approveAllFollowers)
 
 engagementRouter.post("/api/entries/:eid/like",
     tokenAuth, validateIds("eid"), ...reactionGuards, likeEntry)

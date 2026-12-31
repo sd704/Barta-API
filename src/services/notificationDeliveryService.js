@@ -6,6 +6,7 @@ const { Entry } = require("../model/entry")
 const { Comment } = require("../model/comment")
 const { emitToUser } = require("../realtime/emitter")
 const { asObjectId, uniqueIds, clip } = require("./notificationHelpers")
+const { countMutualConnections } = require("./mutualConnectionHelper")
 const { NOTIFICATION_ACTORS_SHOWN, NOTIFICATION_EXCERPT_MAX, NOTIFICATION_COMMENT_PREVIEW_MAX } = require("../utils/constant")
 
 // Get a user's unread count
@@ -43,8 +44,11 @@ const serialize = async (rows, readerId) => {
     const entryIds = uniqueIds(rows.map(row => row.entryId)) // Get all required Entry IDs
     const commentIds = uniqueIds(rows.flatMap(row => [row.commentId, row.parentCommentId])) // Get all required Comment and Parent comment IDs
 
+    const isRequest = (row) => row.type === "connection_request"
+    const requesterIds = uniqueIds(rows.filter(isRequest).map(row => row.actorId)) // People who sent the reader a connection request
+
     // Load all
-    const [users, journals, entries, comments] = await Promise.all([
+    const [users, journals, entries, comments, mutualCounts] = await Promise.all([
         actorIds.length ? User.find({ _id: { $in: actorIds } }).select("fullName firstName pfp").lean() : [], // Select data required for actorCard
         journalIds.length ? Journal.aggregate([
             { $match: { _id: { $in: journalIds.map(id => new mongoose.Types.ObjectId(id)) } } }, // Match the journals in journalIds
@@ -54,7 +58,8 @@ const serialize = async (rows, readerId) => {
             { $match: { _id: { $in: entryIds.map(id => new mongoose.Types.ObjectId(id)) } } }, // Match the entrys in entryIds
             { $project: { title: 1, preview: 1, hasCover } } // Get only title, preview and hasCover (Boolean)
         ]) : [],
-        commentIds.length ? Comment.find({ _id: { $in: commentIds } }).select("text userId").lean() : [] // Match the comments in commentIds
+        commentIds.length ? Comment.find({ _id: { $in: commentIds } }).select("text userId").lean() : [], // Match the comments in commentIds
+        countMutualConnections(asObjectId(readerId), requesterIds.map(asObjectId))
     ])
 
     // Turn each result into a Map keyed by id, for instant lookup
@@ -90,6 +95,7 @@ const serialize = async (rows, readerId) => {
                 .map(id => actorCard(usersById.get(id.toString()))) // Get object for those actors
                 .filter(Boolean),
             actorCount: row.actorCount || 0,
+            mutualCount: isRequest(row) ? (mutualCounts.get(row.actorId?.toString()) ?? 0) : null, // Connections shared with the person who sent the request
             journal: journal ? { _id: journal._id, title: journal.title, hasCover: Boolean(journal.hasCover) } : null,
             entry: entry ? { _id: entry._id, title: entry.title, excerpt: clip(entry.preview, NOTIFICATION_EXCERPT_MAX), hasCover: Boolean(entry.hasCover) } : null,
             comment: commentCard(row.commentId),

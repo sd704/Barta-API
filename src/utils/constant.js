@@ -80,7 +80,7 @@ const NOTIFICATION_FILTERS = {
     connections: ["connection_request", "connection_accepted"],
     journals: ["journey_followed", "follow_request", "follow_approved", "follow_approved_summary", "follow_removed", "journal_access_changed", "journal_deleted", "journal_created", "journey_entry", "journey_completed", "journal_comment"],
     posts: ["post_likes", "post_comment"],
-    comments: ["post_comment", "journal_comment"],
+    comments: ["post_comment", "journal_comment", "comment_reply"],
     replies: ["comment_reply"]
 }
 
