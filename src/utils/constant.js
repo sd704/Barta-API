@@ -92,6 +92,10 @@ const NOTIFICATION_TTL_SECONDS = 6 * 30 * 24 * 60 * 60 // 6 months
 const DEFAULT_PAGE_LIMIT = 10 // Used when the client sends no valid limit, on every list route
 const MAX_PAGE_LIMIT = 50 // A larger limit is reduced to this
 const NAME_COLLATION = { locale: "en", strength: 2 } // Name order that ignores upper and lower case. The index on User uses the same one.
+const SEARCH_TEXT_MIN = 2
+const SEARCH_TEXT_MAX = 50
+const SEARCH_FILTERS = ["discover", "received", "pending", "connected", "blocked"] // Named after the tabs of the People page
+const SUGGESTION_LIMIT = 5
 
 const LOGIN_LIFE_SECONDS = 7 * 24 * 60 * 60 // The login token and its cookie
 
@@ -177,6 +181,10 @@ module.exports = {
     DEFAULT_PAGE_LIMIT,
     MAX_PAGE_LIMIT,
     NAME_COLLATION,
+    SEARCH_TEXT_MIN,
+    SEARCH_TEXT_MAX,
+    SEARCH_FILTERS,
+    SUGGESTION_LIMIT,
     SUMMARY_RETRIES,
     REQUEST_TIMEOUT_MS,
     SUMMARY_TEXT_MAX,

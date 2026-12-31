@@ -16,7 +16,7 @@
             "title": "Bob searches for Alice by name",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/search/username?username=Ali&page=1&limit=50",
+            "path": "/api/search/username?username=Ali&limit=50",
             "note": "The document uses limit=10. limit=50 keeps Alice on the page when the database holds other users whose name starts with Ali.",
             "expect": {
                 "status": 200,
@@ -194,19 +194,11 @@
         },
         {
             "step": "13",
-            "title": "A name search can be paged",
+            "title": "A name search of one character is rejected",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/search/username?username=a&page=1&limit=1",
-            "expect": {
-                "status": 200,
-                "type": {
-                    "data": "array"
-                },
-                "maxLength": {
-                    "data": 1
-                }
-            }
+            "path": "/api/search/username?username=a",
+            "expect": { "status": 400, "message": "Search text must be 2 to 50 characters" }
         },
         {
             "step": "14",
@@ -227,6 +219,284 @@
             "path": "/api/users",
             "body": { "description": null },
             "expect": { "status": 200 }
+        },
+        {
+            "step": "16",
+            "title": "A search text over 50 characters is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username={{repeat:a:51}}",
+            "expect": { "status": 400, "message": "Search text must be 2 to 50 characters" }
+        },
+        {
+            "step": "17",
+            "title": "An unknown filter is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username=ali&filter=friends",
+            "expect": { "status": 400, "message": "filter must be one of: discover, received, pending, connected, blocked" }
+        },
+        {
+            "step": "18",
+            "title": "A search cursor we did not make is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/search/username?username=ali&before=xyz",
+            "expect": { "status": 400, "message": "Invalid cursor" }
+        },
+        {
+            "step": "19",
+            "title": "Anna signs up",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Anna", "lastName": "Zz<RUN>", "email": "anna.api.test.<RUN>@example.com", "password": "SearchTest1!" },
+            "expect": { "status": 201 },
+            "save": { "ANNA_ID": "data._id" },
+            "storeCookieAs": "Anna"
+        },
+        {
+            "step": "20",
+            "title": "bella signs up",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "bella", "lastName": "Zz<RUN>", "email": "bella.api.test.<RUN>@example.com", "password": "SearchTest1!" },
+            "expect": { "status": 201 },
+            "save": { "BELLA_ID": "data._id" },
+            "storeCookieAs": "Bella"
+        },
+        {
+            "step": "21",
+            "title": "Carl signs up",
+            "as": "Logged out",
+            "method": "POST",
+            "path": "/api/users",
+            "body": { "firstName": "Carl", "lastName": "Van Zz<RUN>", "email": "carl.api.test.<RUN>@example.com", "password": "SearchTest1!", "about": "Only for cards" },
+            "expect": { "status": 201 },
+            "save": { "CARL_ID": "data._id" },
+            "storeCookieAs": "Carl"
+        },
+        {
+            "step": "22",
+            "title": "Alice finds all three, in name order whatever the capitals",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>",
+            "expect": { "status": 200, "message": "Search Complete", "length": { "data": 3 }, "json": { "total": 3, "nextCursor": null, "data.0._id": "<ANNA_ID>", "data.1._id": "<BELLA_ID>", "data.2._id": "<CARL_ID>", "data.0.connectionData.status": null, "data.0.connectionData.senderId": null, "data.0.connectionData.blockedByMe": false } }
+        },
+        {
+            "step": "23",
+            "title": "The text can start at a later word",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=VAN%20%20zz<RUN>",
+            "expect": { "status": 200, "json": { "total": 1, "data.0._id": "<CARL_ID>" } }
+        },
+        {
+            "step": "24",
+            "title": "The text cannot start inside a word",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=z<RUN>",
+            "expect": { "status": 200, "length": { "data": 0 }, "json": { "total": 0 } }
+        },
+        {
+            "step": "25",
+            "title": "The first page of two",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>&limit=2",
+            "expect": { "status": 200, "length": { "data": 2 }, "json": { "total": 3 }, "type": { "nextCursor": "string" } },
+            "save": { "SEARCH_CURSOR": "nextCursor" }
+        },
+        {
+            "step": "26",
+            "title": "The next page has the rest, without a total",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>&limit=2&before=<SEARCH_CURSOR>",
+            "expect": { "status": 200, "length": { "data": 1 }, "json": { "data.0._id": "<CARL_ID>", "nextCursor": null }, "absent": [ "total" ] }
+        },
+        {
+            "step": "27",
+            "title": "A person does not find themselves",
+            "as": "Anna",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>",
+            "expect": { "status": 200, "json": { "total": 2 }, "hasNo": { "data": { "_id": "<ANNA_ID>" } } }
+        },
+        {
+            "step": "28",
+            "title": "Suggestions are names and nothing else",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/suggestions?username=zz<RUN>",
+            "expect": { "status": 200, "message": "Suggestions", "length": { "data": 3 }, "json": { "data.0": "Anna Zz<RUN>", "data.1": "bella Zz<RUN>", "data.2": "Carl Van Zz<RUN>" } }
+        },
+        {
+            "step": "29",
+            "title": "Suggestions need 2 characters",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/suggestions?username=z",
+            "expect": { "status": 400, "message": "Search text must be 2 to 50 characters" }
+        },
+        {
+            "step": "30",
+            "title": "Alice sends Anna a request",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<ANNA_ID>/interested",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "31",
+            "title": "Alice ignores bella",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/requests/<BELLA_ID>/ignored",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "32",
+            "title": "The pending filter",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>&filter=pending",
+            "expect": { "status": 200, "json": { "total": 1, "data.0._id": "<ANNA_ID>", "data.0.connectionData.status": "interested", "data.0.connectionData.senderId": "<ALICE_ID>" } }
+        },
+        {
+            "step": "33",
+            "title": "Discover leaves out requests and ignored people",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>&filter=discover",
+            "expect": { "status": 200, "json": { "total": 1, "data.0._id": "<CARL_ID>" } }
+        },
+        {
+            "step": "34",
+            "title": "Without a filter the ignored person is listed",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>",
+            "expect": { "status": 200, "json": { "total": 3, "data.1.connectionData.status": "ignored" } }
+        },
+        {
+            "step": "35",
+            "title": "The received filter",
+            "as": "Anna",
+            "method": "GET",
+            "path": "/api/search/username?username=alice%20au&filter=received",
+            "expect": { "status": 200, "has": { "data": { "_id": "<ALICE_ID>", "connectionData.status": "interested" } } }
+        },
+        {
+            "step": "36",
+            "title": "Anna accepts",
+            "as": "Anna",
+            "method": "PATCH",
+            "path": "/api/requests/<ALICE_ID>/accepted",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "37",
+            "title": "The connected filter",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>&filter=connected",
+            "expect": { "status": 200, "json": { "total": 1, "data.0._id": "<ANNA_ID>", "data.0.connectionData.status": "accepted" } }
+        },
+        {
+            "step": "38",
+            "title": "Alice blocks Carl",
+            "as": "Alice",
+            "method": "POST",
+            "path": "/api/blocks/<CARL_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "39",
+            "title": "Someone Alice blocked is listed with the small card",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>",
+            "expect": { "status": 200, "json": { "total": 3, "data.2._id": "<CARL_ID>", "data.2.connectionData.blockedByMe": true }, "absent": [ "data.2.about" ] }
+        },
+        {
+            "step": "40",
+            "title": "The blocked filter",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>&filter=blocked",
+            "expect": { "status": 200, "json": { "total": 1, "data.0._id": "<CARL_ID>" } }
+        },
+        {
+            "step": "41",
+            "title": "Carl does not find the person who blocked him",
+            "as": "Carl",
+            "method": "GET",
+            "path": "/api/search/username?username=alice%20au&limit=50",
+            "expect": { "status": 200, "hasNo": { "data": { "_id": "<ALICE_ID>" } } }
+        },
+        {
+            "step": "42",
+            "title": "bella blocks Alice",
+            "as": "Bella",
+            "method": "POST",
+            "path": "/api/blocks/<ALICE_ID>",
+            "expect": { "status": 200 }
+        },
+        {
+            "step": "43",
+            "title": "Alice no longer finds bella",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>",
+            "expect": { "status": 200, "json": { "total": 2 }, "hasNo": { "data": { "_id": "<BELLA_ID>" } } }
+        },
+        {
+            "step": "44",
+            "title": "Suggestions leave out blocks in both directions",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/suggestions?username=zz<RUN>",
+            "expect": { "status": 200, "length": { "data": 1 }, "json": { "data.0": "Anna Zz<RUN>" } }
+        },
+        {
+            "step": "45",
+            "title": "Anna deletes her account",
+            "as": "Anna",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200 },
+            "storeCookieAs": "Anna"
+        },
+        {
+            "step": "46",
+            "title": "bella deletes her account",
+            "as": "Bella",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200 },
+            "storeCookieAs": "Bella"
+        },
+        {
+            "step": "47",
+            "title": "Carl deletes his account",
+            "as": "Carl",
+            "method": "DELETE",
+            "path": "/api/users",
+            "expect": { "status": 200 },
+            "storeCookieAs": "Carl",
+            "note": "Their connections and blocks go with them, so later sections see Alice as before."
+        },
+        {
+            "step": "48",
+            "title": "Nobody is left to find",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/search/username?username=zz<RUN>",
+            "expect": { "status": 200, "length": { "data": 0 }, "json": { "total": 0 } }
         }
     ]
 }

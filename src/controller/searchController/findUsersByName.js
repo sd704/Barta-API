@@ -1,27 +1,23 @@
-const { User } = require("../../model/user")
+const { searchPeopleIds, withConnectionData } = require("../../services/searchServices/nameSearchService")
+const { readPeoplePage } = require("../../services/connectionServices/peoplePageService")
 const { PERSON_CARD_FIELDS } = require("../../utils/constant")
 
+// People by name, in name order. The first page also says how many there are in total.
 const findUsersByName = async (req, res, next) => {
-    const { username } = req.searchQuery
-    const userBlockList = req.userBlockList
+    const userId = req.userObj._id
+    const { username, filter } = req.searchQuery
 
-    // Prevents regex injection when building search patterns from user input
-    // Pattern breakdown: [.*+?^${}()|[\]\\] matches 16 regex specials: . * + ? ^ $ { } ( ) | [ ] \
-    const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const ids = await searchPeopleIds(userId, req.userBlockList, username, filter)
+    const { data, nextCursor } = await readPeoplePage({
+        idQuery: { $in: ids }, fields: PERSON_CARD_FIELDS, limit: req.pagination.limit, before: req.peopleCursor
+    })
 
-    const searchText = new RegExp(escapeRegex(username.trim()), 'i') // Case-insensitive
-
-    const users = await User.find({
-        $and: [{
-            // Should not be in Block List
-            _id: { $nin: userBlockList }
-        }, {
-            // Match ANY of these:
-            $or: [{ firstName: searchText }, { lastName: searchText }, { fullName: searchText }]
-        }]
-    }).select(PERSON_CARD_FIELDS).skip(req.pagination.skip).limit(req.pagination.limit).sort({ firstName: 1 }).lean()
-
-    res.status(200).json({ message: `Search Complete`, data: users })
+    res.status(200).json({
+        message: `Search Complete`,
+        data: await withConnectionData(userId, data),
+        nextCursor,
+        ...(req.peopleCursor ? {} : { total: ids.length })
+    })
 }
 
 module.exports = { findUsersByName }

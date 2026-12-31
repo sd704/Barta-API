@@ -2,14 +2,19 @@ const { tokenAuth } = require("../middleware/tokenAuth")
 const { searchLimit } = require("../middleware/rateLimit")
 const { pagination } = require('../middleware/pagination')
 const { getBlockList } = require("../middleware/getBlockList")
-const { validateNameSearch, validateEmailSearch, validateIdSearch } = require("../middleware/searchValidation")
-const { findUsersByName, findUserByEmail, findUserById } = require("../controller/searchController")
+const { validatePeopleCursor } = require("../middleware/peopleListValidation")
+const { validateNameSearch, validateSuggestionSearch, validateEmailSearch, validateIdSearch } = require("../middleware/searchValidation")
+const { findUsersByName, findNameSuggestions, findUserByEmail, findUserById } = require("../controller/searchController")
 const express = require('express')
 const searchRouter = express.Router()
 
-// Search users using name
-// http://localhost:7000/api/search/username?username=Max&page=1&limit=10
-searchRouter.get('/api/search/username', tokenAuth, searchLimit, validateNameSearch, getBlockList, pagination, findUsersByName)
+// Search users using name, with cursor pagination. filter is optional.
+// /api/search/username?username=Max&filter=connected&limit=10&before=
+searchRouter.get('/api/search/username', tokenAuth, searchLimit, validateNameSearch, validatePeopleCursor, getBlockList, pagination, findUsersByName)
+
+// Names to suggest while typing
+// /api/search/suggestions?username=Ma
+searchRouter.get('/api/search/suggestions', tokenAuth, searchLimit, validateSuggestionSearch, getBlockList, findNameSuggestions)
 
 // Search user using email
 // /api/search/email?email=test@gmail.com

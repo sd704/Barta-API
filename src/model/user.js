@@ -2,12 +2,14 @@ const mongoose = require('mongoose')
 const validator = require('validator')
 const jwt = require('jsonwebtoken')
 const JWTKEY = process.env.JWTKEY
+const { nameStarts } = require("../utils/nameSearchHelper")
 const { SAFE_DATA, AGE_MIN, AGE_MAX, LOGIN_LIFE_SECONDS, NAME_COLLATION } = require("../utils/constant")
 
 const userSchema = new mongoose.Schema({
     firstName: { type: String, trim: true, required: true },
     lastName: { type: String, trim: true, required: true },
     fullName: { type: String, trim: true, index: true }, // For Indexing. Set on save from first and last name.
+    nameStarts: { type: [String], select: false }, // For the name search. Set on save from fullName.
     email: {
         type: String, unique: true, required: true, lowercase: true, trim: true,
         // Custom Validation
@@ -45,12 +47,14 @@ const userSchema = new mongoose.Schema({
 
 // People lists: name order, then _id
 userSchema.index({ fullName: 1, _id: 1 }, { collation: NAME_COLLATION })
+userSchema.index({ nameStarts: 1 }) // Name search
 
 // This function executes before model.save()
 userSchema.pre("validate", function () {
     const first = this.firstName ? this.firstName.trim() : ''
     const last = this.lastName ? this.lastName.trim() : ''
     this.fullName = `${first} ${last}`.trim()
+    this.nameStarts = nameStarts(this.fullName)
 })
 
 // Arrow function will not work here because arrow function don't have 'this' binding

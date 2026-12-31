@@ -411,11 +411,11 @@
         },
         {
             "step": "29a",
-            "title": "Alice's name search leaves Bob out",
+            "title": "Alice's name search lists Bob with the small card",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/search/username?username=Bob",
-            "expect": { "status": 200, "hasNo": { "data": { "_id": "<BOB_ID>" } } }
+            "path": "/api/search/username?username=Bob&limit=50",
+            "expect": { "status": 200, "has": { "data": { "_id": "<BOB_ID>", "connectionData.blockedByMe": true } }, "hasNo": { "data": { "_id": "<BOB_ID>", "about": "Reader" } } }
         },
         {
             "step": "29b",
