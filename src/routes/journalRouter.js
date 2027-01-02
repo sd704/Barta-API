@@ -6,14 +6,23 @@ const { pagination } = require("../middleware/pagination")
 const { validateJournalQuery } = require("../middleware/journalQueryValidation")
 const { validateCreateJournal, validateUpdateJournal } = require("../middleware/journalBodyValidation")
 const { loadJournal, requireJournalAuthor, resolveJournalAccess } = require("../middleware/journalAccess")
-const { getOwnJournals, getUserJournals, getJournal, createJournal, updateJournal, deleteJournal, getChapters, deleteChapter } = require("../controller/journalController")
+const { getOwnJournals, getJournalCounts, getUserJournals, getJournal, createJournal, updateJournal, deleteJournal, getChapters, deleteChapter } = require("../controller/journalController")
+const { readCursor } = require("../middleware/keysetCursor")
+const { ownJournalSort, readerJournalSort } = require("../services/journalServices/journalSortService")
 const journalRouter = express.Router()
 
+const ownList = readCursor(req => ownJournalSort(req.journalQuery.sort))
+// The user route shows your own list when the id is yours
+const userList = readCursor(req => (req.userObj._id.equals(req.params.uid) ? ownJournalSort : readerJournalSort)(req.journalQuery.sort))
+
 journalRouter.get("/api/journals",
-    tokenAuth, validateJournalQuery, pagination, getOwnJournals)
+    tokenAuth, validateJournalQuery, ownList, pagination, getOwnJournals)
 
 journalRouter.get("/api/users/:uid/journals",
-    tokenAuth, userIdFormat, validateJournalQuery, requireUserExists, pagination, getUserJournals)
+    tokenAuth, userIdFormat, validateJournalQuery, userList, requireUserExists, pagination, getUserJournals)
+
+journalRouter.get("/api/journals/counts",
+    tokenAuth, getJournalCounts)
 
 journalRouter.post("/api/journals",
     tokenAuth, validateCreateJournal, createJournal)

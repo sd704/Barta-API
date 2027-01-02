@@ -139,11 +139,11 @@
             "title": "Bob opens the journals he follows",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/library/journals?page=1&limit=12",
+            "path": "/api/library/journals?limit=12",
             "expect": {
                 "status": 200,
                 "message": "Journals you follow",
-                "json": { "hiddenCount": 0, "pagination.page": 1, "pagination.limit": 12 },
+                "json": { "hiddenCount": 0, "nextCursor": null },
                 "has": { "data": { "_id": "<PUBLIC_JOURNAL_ID>" } },
                 "exists": ["data.0.author", "data.0.followedAt"],
                 "absent": ["data.0.pinned"]
@@ -198,7 +198,7 @@
             "title": "Bob opens his saved entries",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/library/bookmarks?page=1&limit=12",
+            "path": "/api/library/bookmarks?limit=12",
             "expect": {
                 "status": 200,
                 "message": "Saved entries",
@@ -384,19 +384,30 @@
         },
         {
             "step": "29a",
-            "title": "Followed journals: a page of 0 becomes 1",
+            "title": "Followed journals: a made up cursor is rejected",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/library/journals?page=0",
-            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+            "path": "/api/library/journals?before=abc",
+            "expect": {
+                "status": 400,
+                "message": "Invalid cursor"
+            }
         },
         {
             "step": "29b",
-            "title": "Followed journals: a limit of 51 becomes 50",
+            "title": "Followed journals: a limit of 51 is accepted",
             "as": "Bob",
             "method": "GET",
             "path": "/api/library/journals?limit=51",
-            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+            "expect": {
+                "status": 200,
+                "json": {
+                    "nextCursor": null
+                },
+                "type": {
+                    "total": "number"
+                }
+            }
         },
         {
             "step": "29c",
@@ -408,19 +419,30 @@
         },
         {
             "step": "29d",
-            "title": "Saved entries: a page of 0 becomes 1",
+            "title": "Saved entries: a made up cursor is rejected",
             "as": "Bob",
             "method": "GET",
-            "path": "/api/library/bookmarks?page=0",
-            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+            "path": "/api/library/bookmarks?before=abc",
+            "expect": {
+                "status": 400,
+                "message": "Invalid cursor"
+            }
         },
         {
             "step": "29e",
-            "title": "Saved entries: a limit of 51 becomes 50",
+            "title": "Saved entries: a limit of 51 is accepted",
             "as": "Bob",
             "method": "GET",
             "path": "/api/library/bookmarks?limit=51",
-            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+            "expect": {
+                "status": 200,
+                "json": {
+                    "nextCursor": null
+                },
+                "type": {
+                    "total": "number"
+                }
+            }
         },
         {
             "step": "29f",
@@ -429,6 +451,221 @@
             "method": "GET",
             "path": "/api/library/bookmarks?foo=bar",
             "expect": { "status": 200 }
+        },
+        {
+            "step": "30",
+            "title": "Bob saves the public entry again for the Library steps",
+            "as": "Bob",
+            "method": "POST",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": {
+                "status": 201
+            }
+        },
+        {
+            "step": "30a",
+            "title": "Followed journals: search by title",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?search=product",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 1
+                },
+                "json": {
+                    "data.0._id": "<PUBLIC_JOURNAL_ID>",
+                    "total": 1
+                }
+            }
+        },
+        {
+            "step": "30b",
+            "title": "Followed journals: a search with no match",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?search=zzzz",
+            "expect": {
+                "status": 200,
+                "message": "No followed journals match your search",
+                "length": {
+                    "data": 0
+                },
+                "json": {
+                    "total": 0
+                }
+            }
+        },
+        {
+            "step": "30c",
+            "title": "Followed journals: a bad sort is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?sort=newest",
+            "expect": {
+                "status": 400,
+                "message": "Invalid sort value"
+            }
+        },
+        {
+            "step": "30d",
+            "title": "Followed journals: sorted by title",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/journals?sort=alpha",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": {
+                        "_id": "<PUBLIC_JOURNAL_ID>"
+                    }
+                }
+            }
+        },
+        {
+            "step": "30e",
+            "title": "Saved entries: search by journal title",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?search=build%20log",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": {
+                        "_id": "<PUBLIC_ENTRY_ID>"
+                    }
+                }
+            }
+        },
+        {
+            "step": "30f",
+            "title": "Saved entries: a search with no match",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?search=zzzz",
+            "expect": {
+                "status": 200,
+                "message": "No saved entries match your search",
+                "length": {
+                    "data": 0
+                },
+                "json": {
+                    "total": 0
+                }
+            }
+        },
+        {
+            "step": "30g",
+            "title": "Saved entries: a bad sort is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?sort=active",
+            "expect": {
+                "status": 400,
+                "message": "Invalid sort value"
+            }
+        },
+        {
+            "step": "30h",
+            "title": "Saved entries: oldest first",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?sort=oldest",
+            "expect": {
+                "status": 200,
+                "has": {
+                    "data": {
+                        "_id": "<PUBLIC_ENTRY_ID>"
+                    }
+                }
+            }
+        },
+        {
+            "step": "30i",
+            "title": "Saved entries grouped by journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?groupBy=journal",
+            "expect": {
+                "status": 200,
+                "message": "Saved entries",
+                "json": {
+                    "data.0.journal._id": "<PUBLIC_JOURNAL_ID>",
+                    "data.0.journal.author._id": "<ALICE_ID>",
+                    "data.0.count": 1,
+                    "data.0.entries.0._id": "<PUBLIC_ENTRY_ID>",
+                    "data.0.nextCursor": null,
+                    "folderCount": 1,
+                    "total": 1,
+                    "nextCursor": null
+                },
+                "absent": [
+                    "data.0.entries.0.body"
+                ]
+            }
+        },
+        {
+            "step": "30j",
+            "title": "Saved entries of one journal",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?journalId=<PUBLIC_JOURNAL_ID>",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 1
+                },
+                "json": {
+                    "total": 1
+                }
+            }
+        },
+        {
+            "step": "30k",
+            "title": "Saved entries: a bad journal id is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?journalId=<BAD_ID>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid Journal ID"
+            }
+        },
+        {
+            "step": "30l",
+            "title": "Saved entries: a bad groupBy is rejected",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/bookmarks?groupBy=type",
+            "expect": {
+                "status": 400,
+                "message": "groupBy must be journal"
+            }
+        },
+        {
+            "step": "30m",
+            "title": "Bob reads the Library totals",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/library/counts",
+            "expect": {
+                "status": 200,
+                "message": "Library counts",
+                "json": {
+                    "data.journals": 1,
+                    "data.bookmarks": 1
+                }
+            }
+        },
+        {
+            "step": "30n",
+            "title": "Bob removes that save again",
+            "as": "Bob",
+            "method": "DELETE",
+            "path": "/api/entries/<PUBLIC_ENTRY_ID>/save",
+            "expect": {
+                "status": 200
+            }
         }
     ]
 }

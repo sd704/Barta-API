@@ -1,12 +1,10 @@
-// Shared list shape for Journal, entry, followers, library, comments
-const paginatedResponse = (message, data, total, page, limit, extra = {}) => ({
+// Shared shape of the cursor lists. nextCursor is null at the end.
+// extra: total and other fields. An undefined field is left out, total is only sent with the first page.
+const cursorResponse = (message, data, nextCursor, extra = {}) => ({
     message,
     data, // List
-    ...extra, // other fields if needed
-
-    // Tells client how to build the next/previous controls without recounting
-    pagination: { page, limit, total, pages: Math.ceil(total / limit) }
+    nextCursor,
+    ...extra
 })
 
-module.exports = { paginatedResponse }
-
+module.exports = { cursorResponse }

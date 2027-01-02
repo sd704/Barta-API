@@ -7,11 +7,11 @@
             "title": "Alice lists her journals",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals?page=1&limit=12&sort=updated",
+            "path": "/api/journals?limit=12&sort=updated",
             "expect": {
                 "status": 200,
                 "message": "Your journals",
-                "json": { "pagination.page": 1, "pagination.limit": 12 },
+                "json": { "total": 9, "nextCursor": null },
                 "has": {
                     "data": [
                         { "_id": "<PUBLIC_JOURNAL_ID>" },
@@ -68,11 +68,14 @@
         },
         {
             "step": "5",
-            "title": "Page 0 becomes page 1",
+            "title": "A made up cursor is rejected",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals?page=0",
-            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+            "path": "/api/journals?before=abc",
+            "expect": {
+                "status": 400,
+                "message": "Invalid cursor"
+            }
         },
         {
             "step": "6",
@@ -80,7 +83,7 @@
             "as": "Alice",
             "method": "GET",
             "path": "/api/journals?limit=51",
-            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+            "expect": { "status": 200, "length": { "data": 9 }, "json": { "nextCursor": null } }
         },
         {
             "step": "7",
@@ -88,7 +91,7 @@
             "as": "Alice",
             "method": "GET",
             "path": "/api/journals?foo=bar",
-            "expect": { "status": 200, "message": "Your journals", "json": { "pagination.page": 1, "pagination.limit": 10 } }
+            "expect": { "status": 200, "message": "Your journals", "json": { "total": 9, "nextCursor": null } }
         },
         {
             "step": "8",
@@ -99,7 +102,7 @@
             "expect": {
                 "status": 200,
                 "message": "User journals",
-                "json": { "pagination.total": 5 },
+                "json": { "total": 5 },
                 "has": {
                     "data": [
                         { "_id": "<PUBLIC_JOURNAL_ID>", "view": "full" },
@@ -122,7 +125,7 @@
                 "status": 200,
                 "message": "User journals",
                 "json": {
-                    "pagination.total": 5,
+                    "total": 5,
                     "data.0.title": "Disposable Journal",
                     "data.1.title": "Product Build Log",
                     "data.2.title": "Selected Readers Notes",
@@ -149,7 +152,7 @@
             "expect": {
                 "status": 200,
                 "message": "User journals",
-                "json": { "pagination.total": 6 },
+                "json": { "total": 6 },
                 "has": {
                     "data": [
                         { "_id": "<PUBLIC_JOURNAL_ID>", "view": "full" },
@@ -173,7 +176,7 @@
                 "status": 200,
                 "message": "User journals",
                 "json": {
-                    "pagination.total": 6,
+                    "total": 6,
                     "data.0.title": "Disposable Journal",
                     "data.1.title": "Friends Only Diary",
                     "data.2.title": "Product Build Log",
@@ -196,7 +199,7 @@
                 "message": "Your journals",
                 "type": { "data.0.pinned": "boolean" },
                 "has": { "data": [ { "_id": "<PUBLIC_JOURNAL_ID>" }, { "_id": "<PRIVATE_JOURNAL_ID>" }, { "_id": "<FRIENDS_JOURNAL_ID>" } ] },
-                "json": { "pagination.total": 9 }
+                "json": { "total": 9 }
             },
             "note": "The result matches GET /api/journals. Only the author gets pinned on this route."
         },
@@ -248,16 +251,57 @@
             "as": "Alice",
             "method": "GET",
             "path": "/api/journals?status=paused",
-            "expect": { "status": 200, "message": "Your journals", "length": { "data": 1 }, "json": { "data.0.title": "Optional fields", "pagination.total": 1 } }
+            "expect": { "status": 200, "message": "Your journals", "length": { "data": 1 }, "json": { "data.0.title": "Optional fields", "total": 1 } }
         },
         {
             "step": "16",
-            "title": "Alice reads the second page",
+            "title": "Alice reads one journal and gets a cursor",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals?page=2&limit=1",
-            "expect": { "status": 200, "message": "Your journals", "length": { "data": 1 }, "json": { "pagination": { "page": 2, "limit": 1, "total": 9, "pages": 9 } } },
+            "path": "/api/journals?limit=1",
+            "expect": {
+                "status": 200,
+                "message": "Your journals",
+                "length": {
+                    "data": 1
+                },
+                "type": {
+                    "nextCursor": "string"
+                },
+                "json": {
+                    "total": 9
+                }
+            },
+            "save": {
+                "JOURNAL_FIRST_ID": "data.0._id",
+                "JOURNAL_CURSOR": "nextCursor"
+            },
             "note": "Alice owns 9 journals: 7 from section 10, plus section 11 steps 1 and 12."
+        },
+        {
+            "step": "16b",
+            "title": "Alice reads the journal after the cursor",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?limit=1&before=<JOURNAL_CURSOR>",
+            "expect": {
+                "status": 200,
+                "message": "Your journals",
+                "length": {
+                    "data": 1
+                },
+                "hasNo": {
+                    "data": {
+                        "_id": "<JOURNAL_FIRST_ID>"
+                    }
+                },
+                "type": {
+                    "nextCursor": "string"
+                },
+                "absent": [
+                    "total"
+                ]
+            }
         },
         {
             "step": "17",
@@ -265,7 +309,7 @@
             "as": "Bob",
             "method": "GET",
             "path": "/api/users/<ALICE_ID>/journals?status=paused",
-            "expect": { "status": 200, "message": "User journals", "length": { "data": 0 }, "json": { "pagination.total": 0 } },
+            "expect": { "status": 200, "message": "User journals", "length": { "data": 0 }, "json": { "total": 0, "nextCursor": null } },
             "note": "Optional fields is private, so Bob does not see it."
         },
         {
@@ -275,6 +319,166 @@
             "method": "GET",
             "path": "/api/users/<ALICE_ID>/journals?sort=wrong",
             "expect": { "status": 400, "message": "Invalid sort value" }
+        },
+        {
+            "step": "19",
+            "title": "Alice reads her journals by title, three at a time",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=alpha&limit=3",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 3
+                },
+                "json": {
+                    "total": 9,
+                    "data.2.title": "Friends Only Diary"
+                }
+            },
+            "save": {
+                "ALPHA_CURSOR": "nextCursor"
+            }
+        },
+        {
+            "step": "19b",
+            "title": "The second page by title",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=alpha&limit=3&before=<ALPHA_CURSOR>",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 3
+                },
+                "json": {
+                    "data.0.title": "Optional fields",
+                    "data.2.title": "Product Build Log"
+                }
+            },
+            "save": {
+                "ALPHA_CURSOR_2": "nextCursor"
+            }
+        },
+        {
+            "step": "19c",
+            "title": "The last page by title",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=alpha&limit=3&before=<ALPHA_CURSOR_2>",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 3
+                },
+                "json": {
+                    "data.0.title": "Selected Readers Notes",
+                    "data.2.title": "Visibility Switch Test",
+                    "nextCursor": null
+                }
+            },
+            "note": "The 9th title comes last, so the three pages hold every journal once."
+        },
+        {
+            "step": "20",
+            "title": "A cursor of one sort is rejected by another",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?sort=created&before=<ALPHA_CURSOR>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid cursor"
+            }
+        },
+        {
+            "step": "20b",
+            "title": "A cursor of the own list is rejected on another user's list",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?sort=alpha&before=<ALPHA_CURSOR>",
+            "expect": {
+                "status": 400,
+                "message": "Invalid cursor"
+            }
+        },
+        {
+            "step": "21",
+            "title": "Alice searches her journals by title",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?search=BUILD%20log",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 1
+                },
+                "json": {
+                    "data.0.title": "Product Build Log",
+                    "total": 1,
+                    "nextCursor": null
+                }
+            }
+        },
+        {
+            "step": "21b",
+            "title": "Search text is not a pattern",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?search=.%2A",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 0
+                },
+                "json": {
+                    "total": 0
+                }
+            }
+        },
+        {
+            "step": "21c",
+            "title": "Bob's search stays inside what Bob may see",
+            "as": "Bob",
+            "method": "GET",
+            "path": "/api/users/<ALICE_ID>/journals?search=private",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 0
+                },
+                "json": {
+                    "total": 0
+                }
+            }
+        },
+        {
+            "step": "21d",
+            "title": "A search that is too long is rejected",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals?search={{repeat:a:101}}",
+            "expect": {
+                "status": 400,
+                "message": "search must be a text of at most 100 characters"
+            }
+        },
+        {
+            "step": "22",
+            "title": "Alice reads the totals over her journals",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/counts",
+            "expect": {
+                "status": 200,
+                "message": "Journal counts",
+                "json": {
+                    "data.journals": 9,
+                    "data.active": 8
+                },
+                "type": {
+                    "data.entries": "number"
+                }
+            }
         }
     ]
 }

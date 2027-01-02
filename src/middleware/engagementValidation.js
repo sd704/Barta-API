@@ -1,5 +1,7 @@
-const { FOLLOW_STATUSES, JOURNAL_STATUSES, ENTRY_TYPES } = require("../utils/constant")
+const { FOLLOW_STATUSES, JOURNAL_STATUSES, ENTRY_TYPES, LIBRARY_JOURNAL_SORTS, BOOKMARK_SORTS } = require("../utils/constant")
 const { isPlainObject } = require("../validation/commonValidation")
+const { normalizeId } = require("../validation/objectIdValidation")
+const { parseListSearch } = require("../utils/textSearchHelper")
 const { parseFollowDecision } = require("../validation/followValidation")
 const { parseCommentTarget, parseCommentText, parseCommentHide } = require("../validation/commentValidation")
 const { validateQueryEnums } = require("./queryValidation")
@@ -14,11 +16,45 @@ const readBody = (parse) => (req, res, next) => {
     }
 }
 
+// The optional ?search=, stored on req.search
+const validateListSearch = (req, res, next) => {
+    try {
+        req.search = parseListSearch(req.query.search)
+        next()
+    } catch (error) {
+        return res.status(400).json({ message: error.message })
+    }
+}
+
+// The optional ?journalId= of the saved entries, stored on req.bookmarkJournalId
+const validateBookmarkJournal = (req, res, next) => {
+    if (req.query.journalId === undefined) return next()
+
+    req.bookmarkJournalId = normalizeId(req.query.journalId)
+    if (!req.bookmarkJournalId) return res.status(400).json({ message: "Invalid Journal ID" })
+
+    next()
+}
+
 // GET "/api/library/journals". status is the journal status, not the follow status.
-const validateLibraryJournalsQuery = validateQueryEnums({ status: [JOURNAL_STATUSES, "Invalid journal status"] })
+const validateLibraryJournalsQuery = [
+    validateQueryEnums({
+        status: [JOURNAL_STATUSES, "Invalid journal status"],
+        sort: [LIBRARY_JOURNAL_SORTS, "Invalid sort value"]
+    }),
+    validateListSearch
+]
 
 // GET "/api/library/bookmarks". type is the entry type.
-const validateLibraryBookmarksQuery = validateQueryEnums({ type: [ENTRY_TYPES, "Invalid entry type"] })
+const validateLibraryBookmarksQuery = [
+    validateQueryEnums({
+        type: [ENTRY_TYPES, "Invalid entry type"],
+        sort: [BOOKMARK_SORTS, "Invalid sort value"],
+        groupBy: [["journal"], "groupBy must be journal"]
+    }),
+    validateListSearch,
+    validateBookmarkJournal
+]
 
 // For Journal follower list. status is the follow status.
 const validateFollowerQuery = validateQueryEnums({ status: [FOLLOW_STATUSES, "status must be either pending or active"] })

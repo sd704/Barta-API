@@ -250,19 +250,104 @@
         },
         {
             "step": "22a",
-            "title": "A page of 0 becomes 1",
+            "title": "A made up cursor is rejected",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?page=0",
-            "expect": { "status": 200, "json": { "pagination.page": 1 } }
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?before=abc",
+            "expect": {
+                "status": 400,
+                "message": "Invalid cursor"
+            }
         },
         {
             "step": "22b",
-            "title": "A limit of 51 becomes 50",
+            "title": "A limit of 51 is accepted",
             "as": "Alice",
             "method": "GET",
             "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?limit=51",
-            "expect": { "status": 200, "json": { "pagination.limit": 50 } }
+            "expect": {
+                "status": 200,
+                "json": {
+                    "nextCursor": null
+                },
+                "type": {
+                    "total": "number"
+                }
+            }
+        },
+        {
+            "step": "22b1",
+            "title": "A second follower is written for the cursor steps",
+            "db": {
+                "model": "Follow",
+                "op": "insert",
+                "doc": {
+                    "followerId": "<DAVE_ID>",
+                    "journalId": "<PUBLIC_JOURNAL_ID>",
+                    "status": "active"
+                }
+            }
+        },
+        {
+            "step": "22b2",
+            "title": "Alice reads the newest follower",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?limit=1",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 1
+                },
+                "json": {
+                    "data.0.user._id": "<DAVE_ID>",
+                    "total": 2
+                },
+                "type": {
+                    "nextCursor": "string"
+                }
+            },
+            "save": {
+                "FOLLOWER_CURSOR": "nextCursor"
+            }
+        },
+        {
+            "step": "22b3",
+            "title": "Alice reads the follower before that",
+            "as": "Alice",
+            "method": "GET",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers?limit=1&before=<FOLLOWER_CURSOR>",
+            "expect": {
+                "status": 200,
+                "length": {
+                    "data": 1
+                },
+                "json": {
+                    "data.0.user._id": "<BOB_ID>",
+                    "nextCursor": null
+                },
+                "absent": [
+                    "total",
+                    "pendingCount"
+                ]
+            }
+        },
+        {
+            "step": "22b4",
+            "title": "The second follower is removed again",
+            "db": {
+                "model": "Follow",
+                "op": "delete",
+                "filter": {
+                    "followerId": "<DAVE_ID>",
+                    "journalId": "<PUBLIC_JOURNAL_ID>"
+                }
+            },
+            "expect": {
+                "json": {
+                    "deleted": 1
+                }
+            }
         },
         {
             "step": "22c",

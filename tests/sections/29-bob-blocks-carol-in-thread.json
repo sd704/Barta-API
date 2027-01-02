@@ -29,7 +29,7 @@
             "method": "GET",
             "path": "/api/comments/<BOB_COMMENT_ID>/replies?limit=50",
             "expect": { "status": 200, "hasNo": { "data": { "author._id": "<CAROL_ID>" } } },
-            "save": { "BOB_THREAD_REPLY_TOTAL": "pagination.total" }
+            "save": { "BOB_THREAD_REPLY_TOTAL": "total" }
         },
         {
             "step": "4",

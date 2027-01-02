@@ -5,10 +5,12 @@ const { pagination } = require("../middleware/pagination")
 const { validateCreateEntry, validateUpdateEntry } = require("../middleware/entryValidation")
 const { loadJournal, requireJournalAuthor, resolveJournalAccess, requireEntriesAccess, loadEntryJournal, requireEntryReadAccess } = require("../middleware/journalAccess")
 const { getEntries, getEntry, createEntry, updateEntry, deleteEntry } = require("../controller/entryController")
+const { entrySort } = require("../controller/entryController/getEntries")
+const { readCursor } = require("../middleware/keysetCursor")
 const entryRouter = express.Router()
 
 entryRouter.get("/api/journals/:jid/entries",
-    tokenAuth, validateIds("jid"), loadJournal, resolveJournalAccess, requireEntriesAccess, pagination, getEntries)
+    tokenAuth, validateIds("jid"), readCursor(() => entrySort), loadJournal, resolveJournalAccess, requireEntriesAccess, pagination, getEntries)
 
 entryRouter.post("/api/journals/:jid/entries",
     tokenAuth, validateIds("jid"), validateCreateEntry, loadJournal, requireJournalAuthor, createEntry)

@@ -258,16 +258,15 @@
             "title": "Alice lists every entry, including private ones",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1&limit=20",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=20",
             "expect": {
                 "status": 200,
                 "length": {
                     "data": 5
                 },
                 "json": {
-                    "pagination.page": 1,
-                    "pagination.limit": 20,
-                    "pagination.total": 5
+                    "total": 5,
+                    "nextCursor": null
                 },
                 "exists": ["data.0.preview"],
                 "absent": ["data.0.body", "data.4.body"],
@@ -450,53 +449,52 @@
         },
         {
             "step": "19a",
-            "title": "page=0 becomes page 1",
+            "title": "A made up cursor is rejected",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=0",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?before=abc",
             "expect": {
-                "status": 200,
-                "json": {
-                    "pagination.page": 1
-                }
+                "status": 400,
+                "message": "Invalid cursor"
             }
         },
         {
             "step": "19b",
-            "title": "page=1.5 becomes page 1",
+            "title": "A cursor of another list is rejected",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1.5",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?before=<ALPHA_CURSOR>",
             "expect": {
-                "status": 200,
-                "json": {
-                    "pagination.page": 1
-                }
+                "status": 400,
+                "message": "Invalid cursor"
             }
         },
         {
             "step": "19c",
-            "title": "limit=51 becomes 50",
+            "title": "limit=51 is accepted",
             "as": "Alice",
             "method": "GET",
             "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=51",
             "expect": {
                 "status": 200,
+                "length": {
+                    "data": 5
+                },
                 "json": {
-                    "pagination.limit": 50
+                    "nextCursor": null
                 }
             }
         },
         {
             "step": "19d",
-            "title": "limit=abc becomes 10",
+            "title": "limit=abc uses the default",
             "as": "Alice",
             "method": "GET",
             "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=abc",
             "expect": {
                 "status": 200,
-                "json": {
-                    "pagination.limit": 10
+                "length": {
+                    "data": 5
                 }
             }
         },
@@ -508,21 +506,20 @@
             "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?foo=bar",
             "expect": {
                 "status": 200,
-                "json": {
-                    "pagination.page": 1,
-                    "pagination.limit": 10
-                },
                 "type": {
                     "data": "array"
+                },
+                "json": {
+                    "total": 5
                 }
             }
         },
         {
             "step": "19f",
-            "title": "page=1&limit=1 returns the newest entry",
+            "title": "limit=1 returns the newest entry and a cursor",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1&limit=1",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=1",
             "expect": {
                 "status": 200,
                 "length": {
@@ -530,29 +527,35 @@
                 },
                 "json": {
                     "data.0._id": "<EXTRA_PRIVATE_ENTRY_ID>",
-                    "pagination.page": 1,
-                    "pagination.limit": 1
+                    "total": 5
                 },
-                "min": {
-                    "pagination.total": 1
+                "type": {
+                    "nextCursor": "string"
                 }
             },
             "save": {
-                "ENTRY_LIST_TOTAL": "pagination.total"
+                "ENTRY_CURSOR": "nextCursor"
             }
         },
         {
             "step": "19g",
-            "title": "pages equals total when the limit is 1",
+            "title": "The cursor gives the entry before it",
             "as": "Alice",
             "method": "GET",
-            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?page=1&limit=1",
+            "path": "/api/journals/<PUBLIC_JOURNAL_ID>/entries?limit=1&before=<ENTRY_CURSOR>",
             "expect": {
                 "status": 200,
-                "json": {
-                    "pagination.pages": "<ENTRY_LIST_TOTAL>",
-                    "pagination.total": "<ENTRY_LIST_TOTAL>"
-                }
+                "length": {
+                    "data": 1
+                },
+                "hasNo": {
+                    "data": {
+                        "_id": "<EXTRA_PRIVATE_ENTRY_ID>"
+                    }
+                },
+                "absent": [
+                    "total"
+                ]
             }
         },
         {
@@ -622,6 +625,6 @@
     ],
     "notes": [
         "Step 9 and the lists in steps 10 and 11 check exact lengths because the public journal belongs to the test users: public, friends, private, New chapter entry and Extra private are its 5 entries.",
-        "Step 19g is added to compare pagination.pages with pagination.total of step 19f, as the document says 'pages equal to total'."
+        "Steps 19f and 19g walk the entry list with its cursor."
     ]
 }

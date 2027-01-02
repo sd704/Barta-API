@@ -256,7 +256,7 @@
           ]
         },
         "exists": [
-          "pagination"
+          "total"
         ]
       }
     },
@@ -1111,43 +1111,167 @@
       }
     },
     {
-      "step": "46a",
-      "title": "Bad page or limit is fixed: ?journalId=<PUBLIC_JOURNAL_ID>&page=0",
-      "as": "Bob",
-      "method": "GET",
-      "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&page=0",
-      "expect": {
-        "status": 200,
-        "json": {
-          "pagination.page": 1
+        "step": "46a",
+        "title": "A made up cursor is rejected for comments",
+        "as": "Bob",
+        "method": "GET",
+        "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&before=abc",
+        "expect": {
+            "status": 400,
+            "message": "Invalid cursor"
         }
-      }
     },
     {
-      "step": "46b",
-      "title": "Bad page or limit is fixed: ?journalId=<PUBLIC_JOURNAL_ID>&limit=51",
-      "as": "Bob",
-      "method": "GET",
-      "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=51",
-      "expect": {
-        "status": 200,
-        "json": {
-          "pagination.limit": 50
+        "step": "46b",
+        "title": "A limit of 51 is accepted for comments",
+        "as": "Bob",
+        "method": "GET",
+        "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=51",
+        "expect": {
+            "status": 200,
+            "json": {
+                "nextCursor": null
+            },
+            "type": {
+                "total": "number",
+                "totalReplies": "number"
+            }
         }
-      }
     },
     {
-      "step": "46c",
-      "title": "Bad page or limit is fixed: /<BOB_COMMENT_ID>/replies?page=0",
-      "as": "Bob",
-      "method": "GET",
-      "path": "/api/comments/<BOB_COMMENT_ID>/replies?page=0",
-      "expect": {
-        "status": 200,
-        "json": {
-          "pagination.page": 1
+        "step": "46c",
+        "title": "A made up cursor is rejected for replies",
+        "as": "Bob",
+        "method": "GET",
+        "path": "/api/comments/<BOB_COMMENT_ID>/replies?before=abc",
+        "expect": {
+            "status": 400,
+            "message": "Invalid cursor"
         }
-      }
+    },
+    {
+        "step": "46c1",
+        "title": "Bob reads the oldest comment",
+        "as": "Bob",
+        "method": "GET",
+        "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=1",
+        "expect": {
+            "status": 200,
+            "length": {
+                "data": 1
+            },
+            "type": {
+                "nextCursor": "string",
+                "total": "number"
+            }
+        },
+        "save": {
+            "COMMENT_FIRST_ID": "data.0._id",
+            "COMMENT_CURSOR": "nextCursor"
+        }
+    },
+    {
+        "step": "46c2",
+        "title": "Bob reads the comment after it",
+        "as": "Bob",
+        "method": "GET",
+        "path": "/api/comments?journalId=<PUBLIC_JOURNAL_ID>&limit=1&before=<COMMENT_CURSOR>",
+        "expect": {
+            "status": 200,
+            "length": {
+                "data": 1
+            },
+            "hasNo": {
+                "data": {
+                    "_id": "<COMMENT_FIRST_ID>"
+                }
+            },
+            "json": {
+                "commentsOpen": true
+            },
+            "absent": [
+                "total",
+                "totalReplies"
+            ]
+        }
+    },
+    {
+        "step": "46c3",
+        "title": "A later reply is written for the cursor steps",
+        "db": {
+            "model": "Comment",
+            "op": "insert",
+            "doc": {
+                "journalId": "<PUBLIC_JOURNAL_ID>",
+                "entryId": null,
+                "parentId": "<BOB_COMMENT_ID>",
+                "userId": "<BOB_ID>",
+                "text": "Cursor reply",
+                "createdAt": "2099-01-01T00:00:00.000Z"
+            }
+        },
+        "save": {
+            "CURSOR_REPLY_ID": "data._id"
+        }
+    },
+    {
+        "step": "46c4",
+        "title": "Bob reads the oldest reply",
+        "as": "Bob",
+        "method": "GET",
+        "path": "/api/comments/<BOB_COMMENT_ID>/replies?limit=1",
+        "expect": {
+            "status": 200,
+            "length": {
+                "data": 1
+            },
+            "type": {
+                "nextCursor": "string",
+                "total": "number"
+            },
+            "hasNo": {
+                "data": {
+                    "_id": "<CURSOR_REPLY_ID>"
+                }
+            }
+        },
+        "save": {
+            "REPLY_CURSOR": "nextCursor"
+        }
+    },
+    {
+        "step": "46c5",
+        "title": "Bob reads the reply after it",
+        "as": "Bob",
+        "method": "GET",
+        "path": "/api/comments/<BOB_COMMENT_ID>/replies?limit=10&before=<REPLY_CURSOR>",
+        "expect": {
+            "status": 200,
+            "has": {
+                "data": {
+                    "_id": "<CURSOR_REPLY_ID>"
+                }
+            },
+            "json": {
+                "nextCursor": null
+            }
+        }
+    },
+    {
+        "step": "46c6",
+        "title": "That reply is removed again",
+        "db": {
+            "model": "Comment",
+            "op": "delete",
+            "filter": {
+                "_id": "<CURSOR_REPLY_ID>"
+            }
+        },
+        "expect": {
+            "json": {
+                "deleted": 1
+            }
+        }
     },
     {
       "step": "46d",

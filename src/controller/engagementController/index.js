@@ -9,6 +9,7 @@ const { saveEntry } = require("./saveEntry")
 const { unsaveEntry } = require("./unsaveEntry")
 const { getFollowedJournals } = require("./getFollowedJournals")
 const { getSavedEntries } = require("./getSavedEntries")
+const { getLibraryCounts } = require("./getLibraryCounts")
 
 module.exports = {
     followJournal,
@@ -21,5 +22,6 @@ module.exports = {
     saveEntry,
     unsaveEntry,
     getFollowedJournals,
-    getSavedEntries
+    getSavedEntries,
+    getLibraryCounts
 }

@@ -4,9 +4,7 @@ const { BlockList } = require("../../model/blocklist")
 const { participantKey } = require("../../utils/participantKeyHelper")
 const { blockedUserCard } = require("../../utils/publicProfileHelper")
 const { receivedIds, sentIds, acceptedIds, blockedIds, hiddenFromFeedIds } = require("../connectionServices/peopleIdsService")
-
-// The search text is plain text, not a pattern
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const { escapeRegex } = require("../../utils/textSearchHelper")
 
 // Ids of the people whose name has a word that starts with the text. text is already lowercase.
 const matchingIds = async (text, idQuery) => {

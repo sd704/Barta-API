@@ -5,7 +5,8 @@ const { BlockList } = require("../../model/blocklist")
 const { Subscription } = require("../../model/subscription")
 const { resolveAccessMode } = require("../../policy/journalAccessPolicy")
 const { participantKey } = require("../../utils/participantKeyHelper")
-const { SORTS } = require("./journalSortService")
+const { journalTextFilter } = require("./journalSortService")
+const { readKeysetPage } = require("../../utils/keysetHelper")
 const { applyAccessView, applySharedCounts } = require("./journalViewService")
 
 // How the reader and the author are related: blocked, friends (accepted connection), or the reader pays the author.
@@ -25,7 +26,8 @@ const findReaderRelation = async (userId, authorId) => {
 // Lists every journal of that user except private ones, so a selected or subscribed journal can be found and requested.
 // Each item is as much as the reader may open: "full", "preview" (selected, not approved) or "teaser" (subscribed, not paid).
 // A friends-only journal is only in the list for a friend. It is left out of the query, so a non-friend cannot see it in the list or in the total.
-const listJournalsForReader = async ({ userId, authorId, relation, status, sortName, skip, limit }) => {
+// spec and cursor: the sort and the decoded ?before=. total is only counted for the first page.
+const listJournalsForReader = async ({ userId, authorId, relation, status, search, spec, cursor, limit }) => {
     const { connection, subscribed } = relation
 
     const visibilities = ["public", "selected", "subscribed"]
@@ -33,19 +35,16 @@ const listJournalsForReader = async ({ userId, authorId, relation, status, sortN
         visibilities.push("friends")
     }
 
-    const query = { authorId, visibility: { $in: visibilities } }
-
-    if (status) {
-        query.status = status
+    const filter = {
+        authorId,
+        visibility: { $in: visibilities },
+        ...(status && { status }),
+        ...(search && journalTextFilter(search))
     }
 
-    // pinned is the author's own ordering. Readers neither see it nor get journals sorted by it.
-    const sort = { ...SORTS[sortName] }
-    delete sort.pinned
-
-    const [journals, total] = await Promise.all([
-        Journal.find(query).select("-chapters -pinned").sort(sort).skip(skip).limit(limit).lean(), // Exclude Chapters
-        Journal.countDocuments(query)
+    const [{ data: journals, nextCursor }, total] = await Promise.all([
+        readKeysetPage({ model: Journal, filter, spec, cursor, limit, select: "-chapters -pinned" }), // Exclude Chapters
+        cursor ? undefined : Journal.countDocuments(filter)
     ])
 
     // Only the selected journals on this page need the follow check. An active follow is an approved one.
@@ -66,7 +65,7 @@ const listJournalsForReader = async ({ userId, authorId, relation, status, sortN
         return applyAccessView(journal, mode)
     })
 
-    return { data, total }
+    return { data, nextCursor, total }
 }
 
 module.exports = {

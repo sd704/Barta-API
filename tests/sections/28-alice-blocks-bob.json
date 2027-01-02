@@ -12,8 +12,8 @@
             "as": "Alice",
             "method": "GET",
             "path": "/api/journals/<PUBLIC_JOURNAL_ID>/followers",
-            "expect": { "status": 200, "type": { "followerCount": "number", "pagination.total": "number" } },
-            "save": { "FOLLOWER_COUNT_START": "followerCount", "FOLLOWER_TOTAL_START": "pagination.total" }
+            "expect": { "status": 200, "type": { "followerCount": "number", "total": "number" } },
+            "save": { "FOLLOWER_COUNT_START": "followerCount", "FOLLOWER_TOTAL_START": "total" }
         },
         {
             "step": "1",
@@ -203,7 +203,7 @@
             "expect": {
                 "status": 200,
                 "hasNo": { "data": { "user._id": "<BOB_ID>" } },
-                "json": { "pagination.total": "<FOLLOWER_TOTAL_START-1>", "followerCount": "<FOLLOWER_COUNT_START>" }
+                "json": { "total": "<FOLLOWER_TOTAL_START-1>", "followerCount": "<FOLLOWER_COUNT_START>" }
             }
         },
         {
@@ -247,7 +247,7 @@
             "expect": {
                 "status": 200,
                 "has": { "data": { "user._id": "<BOB_ID>" } },
-                "json": { "pagination.total": "<FOLLOWER_TOTAL_START>", "followerCount": "<FOLLOWER_COUNT_START>" }
+                "json": { "total": "<FOLLOWER_TOTAL_START>", "followerCount": "<FOLLOWER_COUNT_START>" }
             }
         },
         {

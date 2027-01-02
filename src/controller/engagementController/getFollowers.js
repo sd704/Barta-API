@@ -1,4 +1,4 @@
-const { paginatedResponse } = require("../../utils/apiResponseHelper")
+const { cursorResponse } = require("../../utils/apiResponseHelper")
 const { listFollowers } = require("../../services/engagementServices/followerListService")
 
 // For GET "/api/journals/:jid/followers"
@@ -17,27 +17,20 @@ const getFollowers = async (req, res) => {
         return res.status(403).json({ message: "Only the journal author can review pending follow requests" })
     }
 
-    const { page, limit, skip } = req.pagination
-
-    const { data, total, pendingCount } = await listFollowers({
+    const { data, nextCursor, total, pendingCount } = await listFollowers({
         journal,
         viewerId: req.userObj._id,
         isAuthor,
         status: req.query.status,
-        skip,
-        limit
+        ...req.list,
+        limit: req.pagination.limit
     })
 
-    res.status(200).json(paginatedResponse(
+    res.status(200).json(cursorResponse(
         `Followers of '${journal.title}'`,
         data,
-        total,
-        page,
-        limit,
-        {
-            followerCount: journal.followerCount,
-            ...(isAuthor ? { pendingCount } : {})
-        }
+        nextCursor,
+        { total, pendingCount, followerCount: journal.followerCount }
     ))
 }
 

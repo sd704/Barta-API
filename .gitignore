@@ -3,3 +3,4 @@ node_modules
 src/utils/userData.txt
 src/utils/dummyUsers.txt
 test-results/
+scripts

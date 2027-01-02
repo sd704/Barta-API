@@ -96,6 +96,10 @@ const SEARCH_TEXT_MIN = 2
 const SEARCH_TEXT_MAX = 50
 const SEARCH_FILTERS = ["discover", "received", "pending", "connected", "blocked"] // Named after the tabs of the People page
 const SUGGESTION_LIMIT = 5
+const LIST_SEARCH_MAX = 100 // The ?search= of the journal and library lists
+const LIBRARY_JOURNAL_SORTS = ["active", "created", "alpha"]
+const BOOKMARK_SORTS = ["newest", "oldest", "alpha"]
+const FOLDER_PREVIEW_COUNT = 5 // Bookmarks sent with each folder of the Library
 
 const LOGIN_LIFE_SECONDS = 7 * 24 * 60 * 60 // The login token and its cookie
 
@@ -185,6 +189,10 @@ module.exports = {
     SEARCH_TEXT_MAX,
     SEARCH_FILTERS,
     SUGGESTION_LIMIT,
+    LIST_SEARCH_MAX,
+    LIBRARY_JOURNAL_SORTS,
+    BOOKMARK_SORTS,
+    FOLDER_PREVIEW_COUNT,
     SUMMARY_RETRIES,
     REQUEST_TIMEOUT_MS,
     SUMMARY_TEXT_MAX,
